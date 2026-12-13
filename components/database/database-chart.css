@@ -1,0 +1,92 @@
+.chart-builder {
+  container: chart-builder / inline-size;
+  min-inline-size: 0;
+  color: var(--text-100);
+  background: var(--bg-100);
+  font-family: var(--note-default-font, inherit);
+}
+.chart-builder-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  background: var(--bg-200);
+  border-bottom: 1px solid var(--border-200);
+}
+.chart-builder-button, .chart-builder-select, .chart-builder-field > input {
+  min-inline-size: 0;
+  height: 32px;
+  min-height: 32px;
+  border: 1px solid var(--border-300);
+  border-radius: 8px;
+  background: var(--bg-100);
+  padding: 0 8px;
+  color: var(--text-100);
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+.chart-builder-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  max-inline-size: 100%;
+  cursor: pointer;
+}
+.chart-builder-button > span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.chart-builder-button svg { flex: none; color: var(--text-300); }
+.chart-builder-button:hover:not(:disabled), .chart-builder-button[aria-expanded="true"] { background: var(--surface-hover); }
+.chart-builder-button:disabled { opacity: 0.55; cursor: not-allowed; }
+:is(.chart-builder, .chart-builder-settings) :is(button, input):focus-visible { outline: 2px solid var(--neon-color); outline-offset: 2px; }
+.chart-builder-dimension { flex: 1 1 112px; min-inline-size: 0; max-inline-size: 220px; }
+.chart-builder-metric { max-inline-size: min(160px, 85%); }
+.chart-builder-customize { margin-inline-start: auto; }
+.chart-builder-custom-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--neon-color); }
+.chart-builder-menu { max-width: calc(100vw - 24px); max-height: min(420px, var(--radix-dropdown-menu-content-available-height)); overflow: auto; }
+.chart-builder-menu [role^="menuitem"] { gap: 6px; overflow-wrap: anywhere; }
+.chart-builder-settings { display: grid; gap: 16px; }
+.chart-builder-settings fieldset { min-inline-size: 0; display: grid; gap: 8px; border: 0; padding: 0; margin: 0; }
+.chart-builder-settings legend { margin-bottom: 6px; font-size: 0.75rem; font-weight: 650; }
+.chart-builder-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); gap: 8px; }
+.chart-builder-field { min-inline-size: 0; display: grid; gap: 4px; font-size: 0.75rem; color: var(--text-200); }
+.chart-builder-toggles { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.chart-builder-toggles label { display: inline-flex; align-items: center; min-height: 32px; gap: 6px; font-size: 0.75rem; cursor: pointer; }
+.chart-builder-toggles input { accent-color: var(--neon-color); }
+.chart-builder-canvas { padding: 10px; background: var(--bg-100); }
+.chart-builder-card-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px var(--note-card-inset, 14px) 4px;
+}
+.chart-builder-card-header .note-card-title { flex: 1; align-self: center; }
+.chart-builder-card-header .chart-builder-button {
+  flex: none;
+  min-width: 36px;
+  min-height: 36px;
+  justify-content: center;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-300);
+}
+.chart-builder-card-header .chart-builder-button:is(:hover:not(:disabled), [aria-expanded="true"], [data-state="open"]) {
+  background: var(--surface-hover);
+  color: var(--text-100);
+}
+.chart-builder-card-header .chart-builder-button svg { color: currentColor; }
+.chart-builder-card-header .chart-builder-export > :is(span, [data-dropdown-chevron]) { display: none; }
+.chart-builder-mapping { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chart-builder[data-note-card] .chart-builder-canvas { padding: 4px var(--note-card-inset, 14px) 8px; }
+@container chart-builder (max-width: 480px) {
+  .chart-builder-card-header .chart-builder-customize > span { display: none; }
+}
+@media (pointer: coarse) {
+  .chart-builder-card-header .chart-builder-button { min-width: 44px; min-height: 44px; }
+}
+@container chart-builder (max-width: 490px) {
+  .chart-builder-customize { margin-inline-start: 0; }
+}
+
+.chart-builder-type-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chart-builder-type-heading { grid-column: 1 / -1; }

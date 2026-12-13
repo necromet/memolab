@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en" class="dark" data-theme="memolab-dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+    <title>Memolab</title>
+    <script>
+      try {
+        const savedTheme = localStorage.getItem('memolab_daisyTheme');
+        const savedScheme = localStorage.getItem('memolab_theme');
+        document.documentElement.dataset.theme = savedTheme || (savedScheme === 'light' ? 'memolab-light' : 'memolab-dark');
+      } catch {
+        // The default theme is already set on the document when storage is unavailable.
+      }
+    </script>
+    <link rel="preload" as="image" href="%BASE_URL%memolab.svg" />
+    <link rel="stylesheet" href="/src/globals.css" />
+    <style>
+      #startup-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: grid;
+        place-items: center;
+        background: var(--color-base-100, oklch(19.5% 0.012 55));
+        color: var(--color-primary, oklch(74% 0.115 58));
+      }
+
+      #startup-screen svg {
+        width: min(13rem, 75vw);
+        height: auto;
+      }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400..700;1,400..700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="startup-screen" role="status" aria-label="Loading Memolab">
+      <svg viewBox="314 274 1127 284" width="1127" height="284" aria-hidden="true">
+        <defs>
+          <mask id="startup-ink" maskUnits="userSpaceOnUse" x="314" y="274" width="1127" height="284">
+            <!-- A single pen path reveals the original wordmark beneath it. -->
+            <path
+              fill="none"
+              stroke="white"
+              stroke-width="64"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              pathLength="1"
+              stroke-dasharray="1"
+              stroke-dashoffset="1"
+              d="M 334 432
+                 C 360 390 404 358 433 373
+                 C 474 392 443 455 403 537
+                 C 426 488 478 414 517 398
+                 C 548 386 532 436 520 482
+                 C 551 442 585 399 611 402
+                 C 635 407 607 463 604 495
+                 C 601 526 634 520 660 505
+                 C 684 493 710 466 709 450
+                 C 706 428 680 432 665 457
+                 C 648 480 652 520 681 522
+                 C 718 526 744 484 765 447
+                 C 757 467 755 487 763 506
+                 C 777 484 786 461 812 450
+                 C 848 433 832 475 833 498
+                 C 852 475 871 451 888 448
+                 C 918 441 898 478 910 499
+                 C 929 519 946 486 956 468
+                 C 973 440 992 428 1014 438
+                 C 1047 447 1044 489 1025 512
+                 C 1005 538 969 539 957 510
+                 C 951 490 962 466 978 453
+                 C 976 475 1000 497 1038 501
+                 C 1064 505 1092 485 1089 451
+                 C 1085 420 1107 391 1126 356
+                 C 1146 318 1156 290 1181 292
+                 C 1206 289 1210 314 1203 331
+                 C 1233 327 1212 361 1194 398
+                 C 1204 371 1221 343 1204 339
+                 C 1198 338 1190 352 1183 357
+                 C 1161 394 1148 438 1107 479
+                 C 1093 494 1084 511 1093 534
+                 C 1098 513 1113 519 1115 529
+                 C 1105 520 1111 504 1123 504
+                 C 1165 518 1190 469 1217 445
+                 C 1240 427 1271 435 1273 449
+                 C 1277 470 1240 516 1211 517
+                 C 1184 517 1188 477 1212 449
+                 C 1235 429 1268 432 1272 451
+                 C 1281 474 1262 496 1279 510
+                 C 1298 524 1317 489 1321 465
+                 C 1324 418 1342 370 1366 358
+                 C 1400 338 1410 369 1393 400
+                 C 1378 425 1344 446 1325 478
+                 C 1345 459 1374 430 1399 444
+                 C 1440 464 1421 512 1382 522
+                 C 1348 534 1317 515 1328 482"
+            />
+          </mask>
+          <mask id="startup-wordmark" mask-type="alpha" maskUnits="userSpaceOnUse" x="314" y="274" width="1127" height="284">
+            <image href="%BASE_URL%memolab.svg" x="314" y="274" width="1127" height="284" mask="url(#startup-ink)" />
+          </mask>
+        </defs>
+        <rect x="314" y="274" width="1127" height="284" fill="currentColor" mask="url(#startup-wordmark)" />
+      </svg>
+    </div>
+    <div id="root" inert></div>
+    <script>
+      {
+        const screen = document.getElementById('startup-screen');
+        const root = document.getElementById('root');
+        const wordmark = screen.querySelector('svg');
+        const artwork = wordmark.querySelector('image');
+        const pen = wordmark.querySelector('path');
+        const penSpeed = 360; // CSS pixels per second
+        const exitDuration = 150;
+        const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // The workspace can be used while its memo or a nested route is loading.
+        const routeReady = new Promise(resolve => {
+          const observer = new MutationObserver(() => {
+            const route = root.querySelector('#app-route');
+            const workspaceReady = Boolean(route?.querySelector('[data-workspace-ready]'));
+            if (!workspaceReady && (!route?.firstElementChild || route.querySelector('[data-route-loading]'))) return;
+
+            observer.disconnect();
+            resolve(workspaceReady);
+          });
+          observer.observe(root, { childList: true, subtree: true });
+        });
+
+        async function drawLogo() {
+          if (reduceMotion) {
+            artwork.removeAttribute('mask');
+            return;
+          }
+
+          const logo = new Image();
+          logo.src = artwork.href.baseVal;
+          await logo.decode();
+
+          const scale = wordmark.clientWidth / wordmark.viewBox.baseVal.width;
+          const duration = (pen.getTotalLength() * scale / penSpeed) * 1000;
+          // Ease into the first stroke and let the signature settle before the handoff.
+          await pen.animate([
+            { strokeDashoffset: 1, easing: 'cubic-bezier(0.28, 0.15, 0.35, 1)' },
+            { strokeDashoffset: 0, offset: 0.92 },
+            { strokeDashoffset: 0 },
+          ], { duration, fill: 'forwards' }).finished;
+          artwork.removeAttribute('mask');
+        }
+
+        // A failed SVG request must still let the application open.
+        const entrance = drawLogo().then(() => true, () => false);
+        routeReady.then(async workspaceReady => {
+          if (!reduceMotion && (workspaceReady || await entrance)) {
+            const exit = screen.animate(
+              { opacity: [1, 0] },
+              { duration: exitDuration, easing: 'ease-out', fill: 'forwards' },
+            );
+            await Promise.allSettled([exit.finished]);
+          }
+          screen.remove();
+          root.inert = false;
+        });
+      }
+    </script>
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>

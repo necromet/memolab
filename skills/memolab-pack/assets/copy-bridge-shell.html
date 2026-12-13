@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>__PAGE_TITLE__ — Copy to MemoLab</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --surface: #131722;
+      --surface-2: #191f2e;
+      --border: #273046;
+      --text: #e6ebf5;
+      --muted: #98a4be;
+      --accent: #38bdf8;
+      --accent-ink: #06131c;
+      --success: #34d399;
+      --code-bg: #090c12;
+    }
+    html[data-theme="light"] {
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --surface-2: #eef2f8;
+      --border: #d5deec;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-ink: #ffffff;
+      --success: #059669;
+      --code-bg: #f1f5f9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .title-group h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.3;
+    }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: transform 120ms ease, border-color 120ms ease;
+    }
+    button:hover { border-color: var(--accent); }
+    button:active { transform: translateY(1px); }
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+    .shell {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+    .guide-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 24px;
+      font-size: 14px;
+    }
+    .guide-banner strong { color: var(--accent); }
+    .guide-banner ol { margin: 8px 0 0 18px; padding: 0; }
+    .guide-banner li { margin: 4px 0; }
+    .preview-doc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 32px;
+    }
+    .section-copy-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 26px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    .section-copy-bar h2 {
+      margin: 0;
+      border: none;
+      padding: 0;
+    }
+    .section-copy-btn {
+      font-size: 12px;
+      padding: 4px 10px;
+      background: var(--surface-2);
+    }
+    .preview-doc h2 { font-size: 1.35rem; margin-top: 1.6rem; }
+    .preview-doc h3 { font-size: 1.1rem; margin-top: 1.2rem; }
+    .preview-doc a { color: var(--accent); }
+    .preview-doc pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .preview-doc code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9em;
+    }
+    .preview-doc blockquote {
+      margin: 14px 0;
+      padding: 10px 14px;
+      border-left: 3px solid var(--accent);
+      background: var(--surface-2);
+      border-radius: 0 8px 8px 0;
+    }
+    .pv-callout {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin: 12px 0;
+    }
+    .pv-callout-icon {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      white-space: nowrap;
+      margin-top: 3px;
+    }
+    .pv-callout-body > :first-child { margin-top: 0; }
+    .pv-callout-body > :last-child { margin-bottom: 0; }
+    .pv-toggle {
+      margin: 12px 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+      padding: 10px 14px;
+    }
+    .pv-toggle summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .pv-toggle-body { margin-top: 10px; }
+    .pv-layout {
+      display: grid;
+      gap: 14px;
+      margin: 14px 0;
+    }
+    .pv-layout-columns-2 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+    .pv-layout-columns-3 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .pv-layout-bento { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .pv-layout-slot {
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: var(--bg);
+    }
+    .pv-tabs {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin: 14px 0;
+      overflow: hidden;
+    }
+    .pv-tab-bar {
+      display: flex;
+      gap: 6px;
+      padding: 8px 10px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+    .pv-tab-btn {
+      font-size: 12.5px;
+      padding: 5px 11px;
+      border-radius: 6px;
+    }
+    .pv-tab-btn.active {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+    .pv-tab-panel { display: none; padding: 14px 16px; }
+    .pv-tab-panel.active { display: block; }
+    .pv-cell {
+      margin: 12px 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: var(--bg);
+    }
+    .pv-cell-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    .pv-cell-meta {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .pv-table-wrap { overflow-x: auto; margin: 12px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+    th { background: var(--surface-2); font-weight: 600; }
+    .pv-task-list { list-style: none; padding-left: 4px; }
+    .pv-task-item { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0; }
+    .pv-task-item input { margin-top: 5px; }
+    .pv-figure { margin: 14px 0; }
+    .pv-figure img { max-width: 100%; border-radius: 8px; border: 1px solid var(--border); }
+    .pv-figure figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: var(--success);
+      color: #042f2e;
+      font-weight: 700;
+      font-size: 13px;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 150ms ease, transform 150ms ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="title-group">
+        <h1>__PAGE_TITLE__</h1>
+        <div class="meta-row">__BADGE_PILLS__</div>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="copy-all-btn">Copy Entire Memo for MemoLab</button>
+        <button type="button" id="copy-md-btn">Copy Markdown Fallback</button>
+        <button type="button" id="theme-btn">Toggle Light / Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="guide-banner">
+      <strong>Paste Instructions (Preserves All MemoLab Components):</strong>
+      <ol>
+        __STAGED_FILES_NOTE__
+        <li>Click <strong>Copy Entire Memo for MemoLab</strong> above.</li>
+        <li>In MemoLab, click onto an <strong>empty top-level line</strong> of your page (not inside a list, callout, or tab) and press <code>Cmd+V</code>.</li>
+        <li>Click <strong>Run All</strong> in MemoLab so DuckDB SQL cells, charts, KPIs, filters, and Pyodide Python cells execute.</li>
+      </ol>
+    </section>
+
+    <article class="preview-doc" id="preview-root">
+      __PREVIEW_HTML__
+    </article>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="application/json" id="memolab-payload">__PAYLOAD_JSON__</script>
+  <script>
+    (function () {
+      const payload = JSON.parse(document.getElementById('memolab-payload').textContent);
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+
+      function showToast(message) {
+        toastEl.textContent = message;
+        toastEl.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3200);
+      }
+
+      async function writeHtmlClipboard(html, plain) {
+        // Prefer synchronous copy-event handling so file:// pages succeed in all desktop browsers.
+        let handled = false;
+        const onCopy = (event) => {
+          if (!event.clipboardData) return;
+          if (html !== null) event.clipboardData.setData('text/html', html);
+          event.clipboardData.setData('text/plain', plain);
+          event.preventDefault();
+          handled = true;
+        };
+        const sel = window.getSelection ? window.getSelection() : null;
+        const savedRanges = [];
+        if (sel) {
+          for (let i = 0; i < sel.rangeCount; i++) savedRanges.push(sel.getRangeAt(i));
+        }
+        const needsTempSelection = !sel || sel.rangeCount === 0 || sel.isCollapsed;
+        let tempSpan = null;
+        if (sel && needsTempSelection) {
+          tempSpan = document.createElement('span');
+          tempSpan.textContent = ' ';
+          tempSpan.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none;';
+          document.body.appendChild(tempSpan);
+          const range = document.createRange();
+          range.selectNodeContents(tempSpan);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+        document.addEventListener('copy', onCopy, { once: true });
+        try {
+          const ok = document.execCommand('copy');
+          if (ok && handled) return true;
+        } catch {}
+        finally {
+          document.removeEventListener('copy', onCopy);
+          if (tempSpan) {
+            tempSpan.remove();
+            if (sel) {
+              sel.removeAllRanges();
+              for (const r of savedRanges) sel.addRange(r);
+            }
+          }
+        }
+
+        if (navigator.clipboard && window.ClipboardItem && html !== null) {
+          await navigator.clipboard.write([
+            new ClipboardItem({
+              'text/html': new Blob([html], { type: 'text/html' }),
+              'text/plain': new Blob([plain], { type: 'text/plain' }),
+            }),
+          ]);
+          return true;
+        }
+        if (navigator.clipboard) {
+          await navigator.clipboard.writeText(plain);
+          return html === null;
+        }
+        throw new Error('Clipboard API blocked by browser.');
+      }
+
+      document.getElementById('copy-all-btn').addEventListener('click', async () => {
+        try {
+          await writeHtmlClipboard(payload.fullHtml, payload.fullMarkdown);
+          showToast('Copied full MemoLab memo! Click an empty top-level line in MemoLab and press Cmd+V.');
+        } catch (err) {
+          showToast('Copy failed: ' + (err && err.message ? err.message : String(err)));
+        }
+      });
+
+      document.getElementById('copy-md-btn').addEventListener('click', async () => {
+        try {
+          await writeHtmlClipboard(null, payload.fullMarkdown);
+          showToast('Copied Markdown fallback.');
+        } catch (err) {
+          showToast('Copy failed: ' + (err && err.message ? err.message : String(err)));
+        }
+      });
+
+      document.getElementById('theme-btn').addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme');
+        document.documentElement.setAttribute('data-theme', current === 'light' ? 'dark' : 'light');
+      });
+
+      document.querySelectorAll('.pv-tabs').forEach((group) => {
+        const buttons = group.querySelectorAll(':scope > .pv-tab-bar .pv-tab-btn');
+        const panels = group.querySelectorAll(':scope > .pv-tab-panel');
+        buttons.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = btn.getAttribute('data-tab-idx');
+            buttons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab-idx') === idx));
+            panels.forEach((p) => p.classList.toggle('active', p.getAttribute('data-tab-idx') === idx));
+          });
+        });
+      });
+
+      document.querySelectorAll('[data-copy-section]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const idx = Number(btn.getAttribute('data-copy-section'));
+          const sec = payload.sections[idx];
+          if (!sec) return;
+          try {
+            await writeHtmlClipboard(sec.html, sec.markdown);
+            showToast('Copied section "' + sec.title + '" for MemoLab!');
+          } catch (err) {
+            showToast('Copy failed: ' + (err && err.message ? err.message : String(err)));
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

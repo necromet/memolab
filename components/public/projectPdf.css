@@ -1,0 +1,64 @@
+.project-pdf {
+  --bg-0: #fff;
+  --bg-100: #fff;
+  --bg-200: #f4f6f8;
+  --text-100: #18212b;
+  --text-200: #374151;
+  --text-300: #374151;
+  --text-400: #4b5563;
+  --text-500: #4b5563;
+  --border-100: #cbd5e1;
+  --border-200: #cbd5e1;
+  --border-300: #cbd5e1;
+  --neon-color: #1d5b9e;
+  --note-article-link-color: #1d5b9e;
+  --note-unit: 14px;
+  --note-reading-font: Georgia, serif;
+  color: var(--text-100);
+  background: var(--bg-100);
+  font: 14px/1.55 Georgia, serif;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+/* Keep the export on a light palette that the PDF renderer can reproduce. */
+.project-pdf * {
+  color: inherit !important;
+  border-color: var(--border-200) !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  animation: none !important;
+}
+
+.project-pdf a[href],
+.project-pdf .article-content.note-document a[href] { color: var(--note-article-link-color) !important; }
+.project-pdf :is(.article-content, .article-header) { padding-inline: 0; max-width: none; }
+.project-pdf .note-document > :is(p, ul, ol, blockquote) { max-inline-size: none; }
+.project-pdf .article-heading { font-size: 32px; }
+.project-pdf .article-summary { font-size: 16px; }
+.project-pdf .article-cover { height: 200px; }
+.project-pdf .article-header { margin-bottom: 20px; }
+.project-pdf .note-tabs-panels { display: block; }
+.project-pdf .note-tab-panel { margin-block: 16px; }
+.project-pdf .note-tab-panel[hidden] { display: none !important; }
+.project-pdf .note-view-stack { display: block; }
+.project-pdf .note-view-stack-pane[data-inactive="true"] { display: none !important; }
+.project-pdf .note-tab-panel > h2:first-child { margin-block: 0 8px; }
+.project-pdf :is(pre, code) { white-space: pre-wrap; }
+.project-pdf :is(img, canvas) { max-width: 100%; object-fit: contain; }
+.project-pdf .article-cover { object-fit: cover; }
+.project-pdf :is(.note-table-scroll, .artifact-table-scroll) table { width: 100% !important; min-width: 0 !important; }
+.project-pdf :is(.note-table-scroll, .artifact-table-scroll) col { width: auto !important; }
+.project-pdf :is(.note-table-scroll, .artifact-table-scroll, .note-dt-table-scroll) { overflow: visible; max-height: none; }
+.project-pdf .note-dataset-profile-grid { display: block; max-height: none; overflow: visible; }
+.project-pdf-profile-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.project-pdf-profile-row + .project-pdf-profile-row { margin-top: 8px; }
+.project-pdf :is(.note-dataset-filename, .note-dataset-col-name, .note-dataset-col-range, .note-dataset-col-range > span) {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.project-pdf .note-dataset-col-head { flex-wrap: wrap; }
+.project-pdf .note-dataset-col-range > span { min-width: 0; }
+.project-pdf-source { padding-block: 10px 12px; }

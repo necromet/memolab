@@ -1,0 +1,55 @@
+:root {
+  --memolab-accent: #745cec;
+  --memolab-accent-hover: #654aeb;
+  --memolab-space-1: 0.25rem;
+  --memolab-space-2: 0.5rem;
+  --memolab-space-3: 0.75rem;
+  --memolab-space-4: 1rem;
+  --memolab-space-6: 1.5rem;
+  --memolab-radius: 0.75rem;
+  /* Interface roles use the browser's rem; reading size is app-specific. */
+  --memolab-text-meta: 0.75rem;
+  --memolab-text-label: 0.875rem;
+  --memolab-text-body: 1rem;
+  --memolab-text-heading: 1.125rem;
+  --memolab-leading-meta: 1.5;
+  --memolab-leading-label: 1.5;
+  --memolab-control-compact: 2rem;
+  --memolab-control: 2.5rem;
+  --memolab-control-large: 2.75rem;
+  --memolab-target-touch: 2.75rem;
+  --memolab-icon-small: 0.875rem;
+  --memolab-icon: 1rem;
+  --memolab-icon-large: 1.25rem;
+  --memolab-radius-control: 0.5rem;
+  --memolab-radius-overlay: 0.75rem;
+  --memolab-overlay-padding: 1rem;
+  --memolab-menu-row: 2.25rem;
+  --memolab-shadow-overlay: 0 12px 32px #00000018, 0 3px 8px #0000000a;
+  --memolab-layer-dock: 40;
+  --memolab-layer-floating: 50;
+  --memolab-layer-dialog: 80;
+  --memolab-layer-menu: 90;
+  --memolab-layer-tooltip: 100;
+  --memolab-layer-confirm: 110;
+  --memolab-font-mono: 'JetBrains Mono', 'Space Mono', ui-monospace, monospace;
+
+  /* Emil Kowalski custom easing & motion timing tokens */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --motion-press: 160ms;
+  --motion-fast: 140ms;
+  --motion-base: 200ms;
+  --motion-exit: 140ms;
+  --motion-modal-in: 220ms;
+  --motion-modal-out: 150ms;
+  --motion-drawer-in: 260ms;
+  --motion-drawer-out: 180ms;
+}
+
+:root[data-theme='dark'], :root.dark {
+  --memolab-accent: #948aff;
+  --memolab-accent-hover: #6246ea;
+  --memolab-shadow-overlay: 0 16px 40px #0005, 0 4px 12px #0002;
+}

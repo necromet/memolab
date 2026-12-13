@@ -1,0 +1,39 @@
+.note-compute-picker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  height: 32px;
+  padding-inline: 8px;
+  border: 1px solid var(--border-300);
+  border-radius: 8px;
+  background: var(--bg-100);
+  color: var(--text-100);
+  font-size: 0.75rem;
+  text-align: start;
+  cursor: pointer;
+}
+.note-compute-picker.notes-sql-width-select { width: auto; }
+.note-compute-picker > span > svg { display: inline; margin-inline-end: 5px; color: var(--text-300); }
+.note-compute-picker:hover, .note-compute-picker[data-state="open"] { background: var(--surface-hover); }
+.notes-chart-options {
+  max-height: min(22rem, var(--radix-dropdown-menu-content-available-height));
+  min-width: min(132px, calc(100vw - 24px));
+  overflow: auto;
+}
+.notes-chart-options [role="menuitemradio"] { gap: 5px; overflow-wrap: anywhere; }
+
+.note-compute-empty {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  padding: 16px;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--text-300);
+}
+.note-compute-empty > :is(svg, .notes-sql-empty-icon) { color: var(--neon-color); margin-bottom: 3px; }
+.note-compute-empty > strong { color: var(--text-100); font-size: 0.8125rem; }

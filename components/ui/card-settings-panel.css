@@ -1,0 +1,57 @@
+.card-settings-panel {
+  --settings-slide-x: calc(1rem * var(--settings-slide-direction, 1));
+  --settings-slide-y: 0px;
+  position: fixed;
+  z-index: var(--memolab-layer-dialog);
+  inset-block: 0.75rem;
+  inset-inline-end: 0.75rem;
+  inline-size: min(26rem, calc(100vw - 1.5rem));
+  display: flex;
+  flex-direction: column;
+}
+
+.card-settings-panel:dir(rtl) { --settings-slide-direction: -1; }
+.card-settings-panel[data-state='open'] { animation: card-settings-enter 180ms var(--ease-out) both; }
+.card-settings-panel[data-state='closed'] {
+  animation: card-settings-exit 130ms ease-in both;
+  pointer-events: none;
+}
+
+.card-settings-body { scrollbar-gutter: stable; }
+
+@keyframes card-settings-enter {
+  from { opacity: 0; transform: translate(var(--settings-slide-x), var(--settings-slide-y)); }
+  to { opacity: 1; transform: translate(0, 0); }
+}
+
+@keyframes card-settings-exit {
+  from { opacity: 1; transform: translate(0, 0); }
+  to { opacity: 0; transform: translate(var(--settings-slide-x), var(--settings-slide-y)); }
+}
+
+@media (max-width: 640px) {
+  .card-settings-panel {
+    --settings-slide-x: 0px;
+    --settings-slide-y: 1rem;
+    inset-block: auto var(--settings-viewport-bottom, 0px);
+    inset-inline: 0;
+    inline-size: auto;
+    max-block-size: min(39rem, calc(var(--settings-viewport-height, 100dvh) - max(1rem, env(safe-area-inset-top))));
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    padding-block-end: env(safe-area-inset-bottom);
+  }
+}
+
+@media (pointer: coarse) {
+  .card-settings-close {
+    min-inline-size: var(--memolab-target-touch);
+    min-block-size: var(--memolab-target-touch);
+  }
+
+  .card-settings-body input:not([type='checkbox']):not([type='radio']) { font-size: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-settings-panel[data-state] { animation: none; }
+}

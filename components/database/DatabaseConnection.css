@@ -1,0 +1,62 @@
+.database-connect-dialog {
+  background: var(--bg-100);
+  color: var(--text-100);
+  border-color: var(--border-200);
+  box-shadow: var(--card-shadow-hover);
+}
+
+.database-connect-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--color-primary) 10%, transparent);
+  color: var(--neon-color);
+  border: 1px solid color-mix(in oklab, var(--color-primary) 16%, transparent);
+}
+
+.database-connect-dialog input:not([type='checkbox']):not([type='radio']) {
+  background: var(--bg-0);
+  color: var(--text-100);
+  border-color: var(--border-200);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.database-connect-dialog input:not([type='checkbox']):not([type='radio']):focus-visible {
+  border-color: var(--neon-color);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 12%, transparent);
+}
+
+.database-connect-feedback {
+  color: var(--text-200);
+  background: var(--bg-200);
+  border: 1px solid var(--border-100);
+}
+
+.database-connect-feedback[data-status='success'] {
+  color: var(--semantic-success);
+  background: color-mix(in srgb, var(--semantic-success) 8%, var(--bg-100));
+  border-color: color-mix(in srgb, var(--semantic-success) 22%, transparent);
+}
+
+.database-connect-feedback[data-status='error'] {
+  color: var(--semantic-danger);
+  background: color-mix(in srgb, var(--semantic-danger) 8%, var(--bg-100));
+  border-color: color-mix(in srgb, var(--semantic-danger) 22%, transparent);
+}
+
+.database-connect-button {
+  transition: transform 150ms ease, filter 150ms ease;
+}
+
+.database-connect-button:hover:not(:disabled) { filter: brightness(1.04); }
+.database-connect-button:active:not(:disabled) { transform: scale(0.98); }
+
+@media (prefers-reduced-motion: reduce) {
+  .database-connect-dialog, .database-connect-dialog * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

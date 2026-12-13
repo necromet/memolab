@@ -1,0 +1,76 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_USER:-memolab}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-memolab}
+      POSTGRES_DB: ${PG_DATABASE:-memolab}
+    ports:
+      - "5432:5432"
+    volumes:
+      - memolab_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-memolab} -d ${PG_DATABASE:-memolab}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  memolab:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${SERVER_PORT:-3101}:3101"
+    environment:
+      NODE_ENV: production
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: 3101
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3101}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3101}
+      PG_HOST: postgres
+      PG_PORT: 5432
+      PG_DATABASE: ${PG_DATABASE:-memolab}
+      PG_USER: ${PG_USER:-memolab}
+      PG_PASSWORD: ${PG_PASSWORD:-memolab}
+      AUTO_MIGRATE: "true"
+      SESSION_SECRET: ${SESSION_SECRET:-replace-this-with-at-least-32-random-characters-for-sessions}
+      DB_ENCRYPTION_KEY: ${DB_ENCRYPTION_KEY:-replace-this-with-at-least-32-random-characters-for-db-keys}
+      MEMOLAB_ADMIN_USERNAME: ${MEMOLAB_ADMIN_USERNAME:-admin}
+      MEMOLAB_ADMIN_PASSWORD: ${MEMOLAB_ADMIN_PASSWORD:-memolab-change-me-123}
+      MEMOLAB_ALLOW_REGISTRATION: ${MEMOLAB_ALLOW_REGISTRATION:-false}
+      STORAGE_ENABLED: ${STORAGE_ENABLED:-true}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      STORAGE_LOCAL_PATH: /app/data/storage/objects
+      STORAGE_SPOOL_PATH: /app/data/storage/spool
+    volumes:
+      - memolab_data:/app/data
+
+  memolab-worker:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["npx", "tsx", "server/storageWorker.ts", "--if-enabled"]
+    environment:
+      NODE_ENV: production
+      PG_HOST: postgres
+      PG_PORT: 5432
+      PG_DATABASE: ${PG_DATABASE:-memolab}
+      PG_USER: ${PG_USER:-memolab}
+      PG_PASSWORD: ${PG_PASSWORD:-memolab}
+      SESSION_SECRET: ${SESSION_SECRET:-replace-this-with-at-least-32-random-characters-for-sessions}
+      DB_ENCRYPTION_KEY: ${DB_ENCRYPTION_KEY:-replace-this-with-at-least-32-random-characters-for-db-keys}
+      STORAGE_ENABLED: ${STORAGE_ENABLED:-true}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      STORAGE_LOCAL_PATH: /app/data/storage/objects
+      STORAGE_SPOOL_PATH: /app/data/storage/spool
+    volumes:
+      - memolab_data:/app/data
+
+volumes:
+  memolab_pgdata:
+  memolab_data:

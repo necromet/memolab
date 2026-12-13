@@ -1,0 +1,519 @@
+{
+  "mode": "portfolio",
+  "title": "Sample Service Telemetry & Query Bench",
+  "portfolio": {
+    "slug": "sample-service-telemetry",
+    "summary": "Interactive telemetry explorer and query bench demonstrating MemoLab native layouts, tabs, DuckDB SQL charts, KPIs, page filters, and Pyodide Python analysis.",
+    "metadata": {
+      "category": "software",
+      "languages": ["TypeScript", "SQL", "Python"],
+      "technologies": ["DuckDB WASM", "Pyodide", "React"],
+      "tags": ["telemetry", "observability"],
+      "githubLink": "https://github.com/example/sample-service-telemetry",
+      "readingFont": "inter",
+      "status": "Active",
+      "role": "Author"
+    }
+  },
+  "datasets": [
+    {
+      "source": "sample-service-bench.csv",
+      "targetName": "service_bench.csv",
+      "tableName": "service_bench"
+    }
+  ],
+  "images": [],
+  "attachments": [],
+  "verificationNotes": [
+    "Sample fixture verifying all MemoLab TipTap node and mark types.",
+    "Staged sample-service-bench.csv -> datasets/service_bench.csv loads into DuckDB WASM as table \"service_bench\"; DuckDB SQL and Pyodide WASM cells query it interactively."
+  ],
+  "document": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "heading",
+        "attrs": { "level": 2, "textAlign": "left" },
+        "content": [{ "type": "text", "text": "Overview & Highlights" }]
+      },
+      {
+        "type": "noteLayout",
+        "attrs": { "preset": "bento" },
+        "content": [
+          {
+            "type": "noteLayoutSlot",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  { "type": "text", "text": "Zero-backend analytics ", "marks": [{ "type": "bold" }] },
+                  { "type": "text", "text": "built with ", "marks": [{ "type": "italic" }] },
+                  { "type": "text", "text": "in-browser DuckDB", "marks": [{ "type": "highlight" }, { "type": "underline" }] },
+                  { "type": "text", "text": " and " },
+                  { "type": "text", "text": "Pyodide", "marks": [{ "type": "code" }] },
+                  { "type": "text", "text": ". Read the " },
+                  { "type": "text", "text": "docs", "marks": [{ "type": "link", "attrs": { "href": "https://example.com/docs" } }] },
+                  { "type": "text", "text": " and " },
+                  { "type": "text", "text": "Runbook Note", "marks": [{ "type": "noteLink", "attrs": { "noteId": "sample-runbook", "noteTitle": "Runbook Note", "noteIcon": "FileText" } }] },
+                  { "type": "text", "text": "." }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "noteLayoutSlot",
+            "content": [
+              {
+                "type": "callout",
+                "attrs": { "icon": "Rocket", "emoji": "Rocket" },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Single producer query feeds KPIs, charts, and filters.",
+                        "marks": [{ "type": "textStyle", "attrs": { "fontFamily": "'Inter', sans-serif", "fontSize": "14px", "color": "#2563eb" } }]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "noteLayoutSlot",
+            "content": [
+              {
+                "type": "taskList",
+                "content": [
+                  {
+                    "type": "taskItem",
+                    "attrs": { "checked": true },
+                    "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Read-only DuckDB validation" }] }]
+                  },
+                  {
+                    "type": "taskItem",
+                    "attrs": { "checked": false },
+                    "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Attach live production export" }] }]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "noteTabs",
+        "content": [
+          {
+            "type": "noteTabPanel",
+            "attrs": { "title": "Architecture" },
+            "content": [
+              {
+                "type": "noteLayout",
+                "attrs": { "preset": "columns-2" },
+                "content": [
+                  {
+                    "type": "noteLayoutSlot",
+                    "content": [
+                      {
+                        "type": "heading",
+                        "attrs": { "level": 3, "textAlign": "left" },
+                        "content": [{ "type": "text", "text": "Ingestion Path" }]
+                      },
+                      {
+                        "type": "orderedList",
+                        "attrs": { "start": 1 },
+                        "content": [
+                          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Parse request payload" }] }] },
+                          {
+                            "type": "listItem",
+                            "content": [
+                              { "type": "paragraph", "content": [{ "type": "text", "text": "Validate schema bounds" }] },
+                              {
+                                "type": "bulletList",
+                                "content": [
+                                  { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Reject unsafe URLs" }] }] }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "noteLayoutSlot",
+                    "content": [
+                      {
+                        "type": "blockquote",
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "content": [
+                              { "type": "text", "text": "Legacy path deprecated", "marks": [{ "type": "strike" }] },
+                              { "type": "text", "text": " — unified pipeline active." }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "codeBlock",
+                        "attrs": { "language": "typescript" },
+                        "content": [{ "type": "text", "text": "export const pipeline = (rows: number[]) => rows.reduce((a, b) => a + b, 0);" }]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "table",
+                "content": [
+                  {
+                    "type": "tableRow",
+                    "content": [
+                      {
+                        "type": "tableHeader",
+                        "attrs": { "colspan": 2, "rowspan": 1, "colwidth": [220, 320] },
+                        "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Component Inventory" }] }]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableRow",
+                    "content": [
+                      {
+                        "type": "tableCell",
+                        "attrs": { "colspan": 1, "rowspan": 1, "colwidth": [220] },
+                        "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "SQL Engine" }] }]
+                      },
+                      {
+                        "type": "tableCell",
+                        "attrs": { "colspan": 1, "rowspan": 1, "colwidth": [320] },
+                        "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "DuckDB WASM (read-only analytical SQL)" }] }]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "noteTabPanel",
+            "attrs": { "title": "Implementation Notes" },
+            "content": [
+              {
+                "type": "paragraph",
+                "attrs": { "textAlign": "center" },
+                "content": [
+                  { "type": "text", "text": "Centered summary line 1" },
+                  { "type": "hardBreak" },
+                  { "type": "text", "text": "Line 2 in same block" }
+                ]
+              },
+              {
+                "type": "toggle",
+                "attrs": { "open": false },
+                "content": [
+                  { "type": "paragraph", "content": [{ "type": "text", "text": "Expandable Card: Design Rationale" }] },
+                  { "type": "paragraph", "content": [{ "type": "text", "text": "Collapsed by default so readers focus on key metrics first." }] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": { "level": 2, "textAlign": "left" },
+        "content": [{ "type": "text", "text": "Interactive Benchmarks (Sample Dataset)" }]
+      },
+      {
+        "type": "sqlCell",
+        "attrs": {
+          "sourceKind": "local-duckdb",
+          "queryName": "service_bench_dm",
+          "hideOnPublish": true,
+          "isSqlCollapsed": true,
+          "autoRun": true,
+          "viewMode": "table",
+          "sql": "WITH monthly_layer AS (\n  SELECT\n    DATE_TRUNC('month', CAST(month AS DATE)) AS month,\n    layer,\n    AVG(p95_ms) AS p95_ms,\n    SUM(throughput_rps) AS throughput_rps,\n    SUM(throughput_rps * error_rate) / NULLIF(SUM(throughput_rps), 0) AS error_rate\n  FROM \"service_bench\"\n  GROUP BY ALL\n),\nwith_deltas AS (\n  SELECT\n    strftime(month, '%Y-%m') AS month,\n    layer,\n    ROUND(p95_ms, 2) AS p95_ms,\n    throughput_rps,\n    ROUND(error_rate, 4) AS error_rate,\n    ROUND(\n      (throughput_rps - LAG(throughput_rps) OVER (PARTITION BY layer ORDER BY month))\n      / NULLIF(LAG(throughput_rps) OVER (PARTITION BY layer ORDER BY month), 0),\n      4\n    ) AS mom_throughput_delta\n  FROM monthly_layer\n)\nSELECT *\nFROM with_deltas\nORDER BY month, layer;"
+        }
+      },
+      {
+        "type": "noteFilter",
+        "attrs": {
+          "filterName": "layer",
+          "label": "Service Layer",
+          "controlType": "button-group",
+          "sourceQueryName": "service_bench_dm",
+          "column": "layer",
+          "multiSelect": false,
+          "defaultValue": null,
+          "urlSync": true,
+          "layoutWidth": "1/2"
+        }
+      },
+      {
+        "type": "noteFilter",
+        "attrs": {
+          "filterName": "p95_range",
+          "label": "P95 Latency (ms)",
+          "controlType": "slider",
+          "sourceQueryName": "service_bench_dm",
+          "column": "p95_ms",
+          "multiSelect": false,
+          "defaultValue": { "min": 20, "max": 120 },
+          "urlSync": true,
+          "layoutWidth": "1/2"
+        }
+      },
+      {
+        "type": "sqlCell",
+        "attrs": {
+          "sourceKind": "note-query",
+          "sourceQueryName": "service_bench_dm",
+          "viewMode": "kpi",
+          "layoutWidth": "1/3",
+          "kpiConfig": {
+            "title": "Latest Throughput",
+            "subtitle": "Requests per second",
+            "valueColumn": "throughput_rps",
+            "valueAggregation": "last",
+            "valueFormat": "num0",
+            "comparisonColumn": "__prev_row__",
+            "comparisonFormat": "pct1",
+            "comparisonLabel": "vs prior row",
+            "comparisonDelta": true,
+            "downIsGood": false,
+            "sparklineColumn": "throughput_rps",
+            "sparklineXAxis": "month",
+            "sparklineType": "area"
+          }
+        }
+      },
+      {
+        "type": "sqlCell",
+        "attrs": {
+          "sourceKind": "note-query",
+          "sourceQueryName": "service_bench_dm",
+          "viewMode": "kpi",
+          "layoutWidth": "1/3",
+          "kpiConfig": {
+            "title": "Latest P95 Latency",
+            "subtitle": "Lower is faster",
+            "valueColumn": "p95_ms",
+            "valueAggregation": "last",
+            "valueFormat": "num1",
+            "comparisonColumn": "__prev_row__",
+            "comparisonFormat": "pct1",
+            "comparisonDelta": true,
+            "downIsGood": true
+          }
+        }
+      },
+      {
+        "type": "sqlCell",
+        "attrs": {
+          "sourceKind": "note-query",
+          "sourceQueryName": "service_bench_dm",
+          "viewMode": "kpi",
+          "layoutWidth": "1/3",
+          "kpiConfig": {
+            "title": "Latest Error Rate",
+            "subtitle": "Sample window",
+            "valueColumn": "error_rate",
+            "valueAggregation": "last",
+            "valueFormat": "pct2",
+            "downIsGood": true
+          }
+        }
+      },
+      {
+        "type": "sqlCell",
+        "attrs": {
+          "sourceKind": "note-query",
+          "sourceQueryName": "service_bench_dm",
+          "viewMode": "chart",
+          "layoutWidth": "1/2",
+          "chartType": "grouped-bar",
+          "chartTitle": "Throughput by Month & Layer",
+          "xAxis": "month",
+          "yAxes": ["throughput_rps"],
+          "chartConfig": {
+            "aggregation": "sum",
+            "xDateGrain": "month",
+            "seriesColumn": "layer",
+            "sortBy": "x_asc",
+            "yFormat": "num0",
+            "xFormat": "mmm_yyyy",
+            "palette": "ocean",
+            "showGrid": true,
+            "showLegend": true,
+            "legendPosition": "top"
+          }
+        }
+      },
+      {
+        "type": "sqlCell",
+        "attrs": {
+          "sourceKind": "note-query",
+          "sourceQueryName": "service_bench_dm",
+          "viewMode": "chart",
+          "layoutWidth": "1/2",
+          "chartType": "line",
+          "chartTitle": "P95 Latency Trend",
+          "xAxis": "month",
+          "yAxes": ["p95_ms"],
+          "chartConfig": {
+            "aggregation": "avg",
+            "xDateGrain": "month",
+            "seriesColumn": "layer",
+            "sortBy": "x_asc",
+            "yFormat": "num1",
+            "palette": "warm",
+            "showGrid": true,
+            "showLegend": true
+          }
+        }
+      },
+      {
+        "type": "noteLayout",
+        "attrs": { "preset": "columns-3" },
+        "content": [
+          {
+            "type": "noteLayoutSlot",
+            "content": [
+              {
+                "type": "callout",
+                "attrs": { "icon": "BarChart3", "emoji": "BarChart3" },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [{ "type": "text", "text": "Cards, filters, and charts sit cleanly inside 3-column layouts while tables stay standalone." }]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "noteLayoutSlot",
+            "content": [
+              {
+                "type": "noteFilter",
+                "attrs": {
+                  "filterName": "month_filter",
+                  "label": "Month",
+                  "controlType": "dropdown",
+                  "sourceQueryName": "service_bench_dm",
+                  "column": "month",
+                  "multiSelect": true,
+                  "urlSync": false,
+                  "layoutWidth": "full"
+                }
+              }
+            ]
+          },
+          {
+            "type": "noteLayoutSlot",
+            "content": [
+              {
+                "type": "sqlCell",
+                "attrs": {
+                  "sourceKind": "note-query",
+                  "sourceQueryName": "service_bench_dm",
+                  "viewMode": "chart",
+                  "layoutWidth": "full",
+                  "chartType": "area",
+                  "chartTitle": "Throughput Area",
+                  "xAxis": "month",
+                  "yAxes": ["throughput_rps"],
+                  "chartConfig": {
+                    "aggregation": "sum",
+                    "xDateGrain": "month",
+                    "sortBy": "x_asc",
+                    "palette": "categorical"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "sqlCell",
+        "attrs": {
+          "sourceKind": "note-query",
+          "sourceQueryName": "service_bench_dm",
+          "viewMode": "table",
+          "layoutWidth": "full",
+          "chartTitle": "Benchmark Breakdown",
+          "showSearch": true,
+          "columnFormats": {
+            "throughput_rps": { "format": "num0", "contentType": "bar", "align": "right", "summary": "sum" },
+            "p95_ms": { "format": "num1", "contentType": "colorscale", "align": "right", "summary": "avg", "downIsGood": true },
+            "error_rate": { "format": "pct2", "contentType": "delta", "align": "right", "downIsGood": true }
+          }
+        }
+      },
+      {
+        "type": "pythonCell",
+        "attrs": {
+          "title": "Compute Efficiency Ratio in Pyodide",
+          "packages": ["pandas"],
+          "exportedTables": ["layer_efficiency"],
+          "isCodeCollapsed": false,
+          "code": "import pandas as pd\n\ndf = note.sql(\"service_bench_dm\")\nfor col in df.select_dtypes(include=\"object\").columns:\n    df[col] = [None if type(v).__name__ == \"JsNull\" else v for v in df[col]]\ndf[\"rps_per_ms\"] = (df[\"throughput_rps\"] / df[\"p95_ms\"]).round(2)\nsummary = df.groupby(\"layer\", as_index=False)[[\"throughput_rps\", \"p95_ms\", \"rps_per_ms\"]].mean().round(2)\nnote.export(\"layer_efficiency\", summary)\nsummary"
+        }
+      },
+      {
+        "type": "sqlCell",
+        "attrs": {
+          "sourceKind": "local-duckdb",
+          "queryName": "layer_efficiency_rank",
+          "viewMode": "chart",
+          "layoutWidth": "full",
+          "chartType": "horizontal-bar",
+          "chartTitle": "Pyodide-Exported Layer Efficiency (RPS per ms)",
+          "xAxis": "layer",
+          "yAxes": ["rps_per_ms"],
+          "sql": "SELECT layer, rps_per_ms, throughput_rps, p95_ms\nFROM \"layer_efficiency\"\nORDER BY rps_per_ms DESC;",
+          "chartConfig": {
+            "sortBy": "metric_desc",
+            "yFormat": "num2",
+            "palette": "sequential"
+          }
+        }
+      },
+      {
+        "type": "toggle",
+        "attrs": { "open": false },
+        "content": [
+          { "type": "heading", "attrs": { "level": 3, "textAlign": "left" }, "content": [{ "type": "text", "text": "Verification Checklist & Media Demo" }] },
+          { "type": "paragraph", "content": [{ "type": "text", "text": "Click Run All in MemoLab after pasting to execute DuckDB and Pyodide cells." }] }
+        ]
+      },
+      {
+        "type": "horizontalRule"
+      },
+      {
+        "type": "image",
+        "attrs": {
+          "src": "https://example.com/telemetry-overview.png",
+          "alt": "Sample telemetry architecture diagram",
+          "caption": "Figure 1: Sample HTTPS diagram",
+          "width": 960,
+          "height": 540
+        }
+      },
+      {
+        "type": "video",
+        "attrs": {
+          "src": "https://example.com/walkthrough.mp4",
+          "caption": "Walkthrough demo clip"
+        }
+      }
+    ]
+  }
+}

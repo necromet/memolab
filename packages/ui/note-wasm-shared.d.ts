@@ -1,0 +1,10 @@
+export const PACKAGE_ALIASES: Record<string, string>;
+export const PYTHON_HARNESS_SOURCE: string;
+export function formatCleanTraceback(err: unknown): string;
+export function sanitizeWasmTableIdent(raw: unknown, fallback?: string): string;
+export function disambiguateColumnNames(columns: unknown[]): string[];
+export function normalizeArrowValueForPy<T>(val: T): T;
+export function escapeSqlString(val: unknown): string;
+export function formatSqlParamLiteral(value: unknown): string;
+export function applySqlParameters(sql: string, params?: Record<string, unknown> | null): string;
+export function sanitizeFilterParams(raw: unknown): Record<string, unknown> | null;

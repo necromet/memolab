@@ -1,0 +1,14 @@
+import type { ReactNode } from 'react';
+export type ArtifactSource = { credentials?: RequestCredentials; load(signal: AbortSignal, summary?: boolean): Promise<any> };
+export function createArtifactSource(url?: string | null, options?: { credentials?: RequestCredentials }): ArtifactSource | null;
+export function ArtifactStatus(props: { children: ReactNode; error?: boolean }): ReactNode;
+export function ArtifactToolbar(props: { children: ReactNode }): ReactNode;
+export function ArtifactFrame(props: { children: ReactNode; compact?: boolean }): ReactNode;
+export function ArtifactCard(props: { source: ArtifactSource | null; layout?: 'card' | 'inline'; renderSettings?: (data: any) => ReactNode; showOriginalDownload?: boolean }): ReactNode;
+export function ArtifactPreview(props: { data: any; credentials?: RequestCredentials }): ReactNode;
+export function SavedOutputView(props: { output: any }): ReactNode;
+export function NotebookPreview(props: { data: any }): ReactNode;
+export function DataTablePreview(props: { data: any; interactive?: boolean }): ReactNode;
+export function SpreadsheetPreview(props: { sheets: any[] }): ReactNode;
+export function CodePreview(props: { text: string; language?: string }): ReactNode;
+export function MediaPreview(props: { data: any; credentials?: RequestCredentials }): ReactNode;

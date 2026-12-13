@@ -1,0 +1,8 @@
+.identity-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: -0.125em;
+  color: var(--identity-light, currentColor);
+}
+:is(html.dark, html[data-theme='dark']) .identity-icon { color: var(--identity-dark, currentColor); }
+@media (forced-colors: active) { .identity-icon { color: currentColor; } }

@@ -1,0 +1,181 @@
+.note-dashboard-dialog {
+  --dashboard-pad: clamp(.625rem, 4vw, 1.5rem);
+  inline-size: min(35rem, calc(100% - 2 * max(.5rem, env(safe-area-inset-left), env(safe-area-inset-right))));
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 2 * max(.5rem, env(safe-area-inset-top), env(safe-area-inset-bottom)));
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  border-color: var(--border-400);
+  border-radius: 1rem;
+  font-size: 1rem;
+  font-kerning: normal;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  transition-property: none;
+}
+
+.note-dashboard-dialog-header {
+  flex: none;
+  padding: var(--dashboard-pad) var(--dashboard-pad) .875rem;
+}
+
+.note-dashboard-dialog-header h2 {
+  font-size: 1.375em;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: normal;
+  text-wrap: balance;
+}
+
+.note-dashboard-dialog-header p {
+  max-inline-size: 50ch;
+  margin-block-start: .375rem;
+  color: var(--text-300);
+  font-size: .875em;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.note-dashboard-dialog form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.note-dashboard-dialog-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 1rem;
+  padding: .375rem var(--dashboard-pad) var(--dashboard-pad);
+}
+
+.note-dashboard-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .7fr);
+  gap: .875rem;
+  min-inline-size: 0;
+}
+
+.note-dashboard-fields label {
+  display: block;
+  min-inline-size: 0;
+  font-size: .875em;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.note-dashboard-wide { grid-column: 1 / -1; }
+
+.note-dashboard-fields :is(input, select, textarea) {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  block-size: auto;
+  margin-block-start: .3rem;
+  padding: .55em .75em;
+  border: 1px solid color-mix(in srgb, var(--text-100) 50%, var(--bg-100));
+  border-radius: .5rem;
+  color: var(--text-100);
+  background: var(--bg-100);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.note-dashboard-fields textarea { resize: vertical; }
+.note-dashboard-fields input[type='number'] { font-variant-numeric: lining-nums tabular-nums; }
+
+.note-dashboard-fields :is(input, select, textarea):focus-visible,
+.note-dashboard-dialog button:focus-visible {
+  outline: 2px solid var(--text-100);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.note-dashboard-dialog :is(.note-dashboard-help, .note-dashboard-optional) {
+  color: var(--text-300);
+  font-weight: 400;
+}
+
+.note-dashboard-help {
+  margin-block-start: .25rem;
+  font-size: .875em;
+  line-height: 1.45;
+}
+
+.note-dashboard-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .875rem;
+  margin-block-end: .875rem;
+  color: var(--text-200);
+  font-size: .875em;
+  line-height: 1.5;
+}
+
+.note-dashboard-dialog-footer {
+  flex: none;
+  padding: .75rem var(--dashboard-pad);
+  border-block-start: 1px solid var(--border-300);
+  border-radius: 0 0 1rem 1rem;
+  background: var(--bg-100);
+}
+
+.note-dashboard-dialog-footer > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+}
+
+.note-dashboard-dialog-footer p {
+  margin-block-end: .5rem;
+  color: var(--semantic-danger);
+  font-size: .875em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.note-dashboard-dialog button {
+  min-block-size: 44px;
+  block-size: auto;
+  max-inline-size: 100%;
+  white-space: normal;
+  line-height: 1.35;
+}
+
+.note-dashboard-dialog button[aria-disabled='true'] { cursor: progress; }
+
+.note-dashboard-dialog button[type='submit'] {
+  background: var(--text-100);
+  color: var(--bg-100);
+}
+
+@media (hover: hover) {
+  .note-dashboard-dialog button[type='submit']:hover {
+    background: color-mix(in srgb, var(--text-100) 89%, var(--bg-100));
+    filter: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .note-dashboard-fields { grid-template-columns: minmax(0, 1fr); }
+  .note-dashboard-dialog-footer > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  }
+  .note-dashboard-dialog-footer button { padding-inline: .5em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-dashboard-dialog[data-state] { animation: none; }
+  .note-dashboard-dialog button { transition: none; }
+}

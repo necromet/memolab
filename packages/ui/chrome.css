@@ -1,0 +1,199 @@
+.memolab-site-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--memolab-space-4);
+  font-size: 0.875rem;
+}
+
+.memolab-site-links a {
+  color: inherit;
+  text-decoration: none;
+  opacity: 0.75;
+  transition: opacity 0.2s ease, color 0.2s ease;
+}
+
+.memolab-site-links a:hover, .memolab-site-links a[aria-current='page'] {
+  opacity: 1;
+  color: var(--memolab-accent);
+}
+.memolab-site-links a:focus-visible { outline: 2px solid var(--memolab-accent); outline-offset: 4px; }
+.memolab-site-footer { padding: var(--memolab-space-6); text-align: center; }
+
+.memolab-theme-toggle {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.memolab-theme-toggle:focus-visible {
+  outline: 2px solid var(--memolab-accent, var(--primary-color, #745cec));
+  outline-offset: 2px;
+  border-radius: 30px;
+}
+
+.memolab-theme-toggle:hover .memolab-theme-slider {
+  opacity: 0.9;
+  border-color: var(--memolab-accent-hover, var(--memolab-accent));
+  box-shadow: 0 0 10px rgba(116, 92, 236, 0.35);
+}
+
+.memolab-theme-slider {
+  position: relative;
+  width: 60px;
+  height: 30px;
+  border: 2px solid var(--memolab-accent, var(--primary-color, #745cec));
+  border-radius: 30px;
+  transition: background-color 240ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  background-size: 90px 90px;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+.memolab-theme-slider.light {
+  background-color: #ddd;
+  background-image: url('./light_mode.svg');
+}
+
+.memolab-theme-slider.dark {
+  background-color: #4a5568;
+  background-image: url('./dark_mode.svg');
+}
+
+.memolab-theme-slider-circle {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: white;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  transition: transform 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), background-color 180ms ease;
+  position: absolute;
+}
+
+.memolab-theme-slider-circle.is-dark {
+  background-color: var(--memolab-accent, var(--primary-color, #745cec));
+}
+
+.memolab-theme-slider.light .memolab-theme-slider-circle {
+  transform: translateX(0);
+}
+
+.memolab-theme-slider.dark .memolab-theme-slider-circle {
+  transform: translateX(30px);
+}
+
+.memolab-tooltip-trigger {
+  display: inline-flex;
+  align-items: center;
+}
+
+.memolab-tooltip {
+  position: fixed;
+  z-index: var(--memolab-layer-tooltip, 100);
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--memolab-radius-control, 0.5rem);
+  border: 1px solid var(--ui-surface-border, var(--border-color, #e5e7eb));
+  background: var(--ui-surface, var(--card-bg, #ffffff));
+  color: var(--text-100, var(--text-primary, #111827));
+  box-shadow: var(--ui-surface-shadow, var(--memolab-shadow-overlay, 0 12px 32px #00000018, 0 3px 8px #0000000a));
+  font-size: var(--memolab-text-meta, 0.75rem);
+  line-height: 1.4;
+  font-weight: 500;
+  pointer-events: none;
+  user-select: none;
+  will-change: opacity, transform;
+}
+
+.memolab-tooltip[data-state='open'][data-side='top'] {
+  transform-origin: bottom center;
+  animation: memolab-tooltip-in-top 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
+}
+
+.memolab-tooltip[data-state='open'][data-side='bottom'] {
+  transform-origin: top center;
+  animation: memolab-tooltip-in-bottom 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
+}
+
+.memolab-tooltip[data-state='open'][data-side='left'] {
+  transform-origin: center right;
+  animation: memolab-tooltip-in-left 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
+}
+
+.memolab-tooltip[data-state='open'][data-side='right'] {
+  transform-origin: center left;
+  animation: memolab-tooltip-in-right 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
+}
+
+.memolab-tooltip[data-state='open'][data-instant='true'] {
+  animation: none;
+}
+
+.memolab-tooltip[data-state='closed'][data-side='top'] {
+  animation: memolab-tooltip-out-top 100ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
+}
+
+.memolab-tooltip[data-state='closed'][data-side='bottom'] {
+  animation: memolab-tooltip-out-bottom 100ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
+}
+
+.memolab-tooltip[data-state='closed'][data-side='left'] {
+  animation: memolab-tooltip-out-left 100ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
+}
+
+.memolab-tooltip[data-state='closed'][data-side='right'] {
+  animation: memolab-tooltip-out-right 100ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
+}
+
+@keyframes memolab-tooltip-in-top {
+  from { opacity: 0; transform: translateY(4px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes memolab-tooltip-in-bottom {
+  from { opacity: 0; transform: translateY(-4px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes memolab-tooltip-in-left {
+  from { opacity: 0; transform: translateX(4px) scale(0.96); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes memolab-tooltip-in-right {
+  from { opacity: 0; transform: translateX(-4px) scale(0.96); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes memolab-tooltip-out-top {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(4px) scale(0.96); }
+}
+
+@keyframes memolab-tooltip-out-bottom {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-4px) scale(0.96); }
+}
+
+@keyframes memolab-tooltip-out-left {
+  from { opacity: 1; transform: translateX(0) scale(1); }
+  to { opacity: 0; transform: translateX(4px) scale(0.96); }
+}
+
+@keyframes memolab-tooltip-out-right {
+  from { opacity: 1; transform: translateX(0) scale(1); }
+  to { opacity: 0; transform: translateX(-4px) scale(0.96); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memolab-tooltip[data-state] {
+    animation: none !important;
+  }
+}

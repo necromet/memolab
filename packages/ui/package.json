@@ -1,0 +1,108 @@
+{
+  "name": "@memolab/ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.jsx"
+    },
+    "./tokens.css": "./tokens.css",
+    "./theme-presets": {
+      "types": "./theme-presets.d.ts",
+      "default": "./theme-presets.js"
+    },
+    "./fonts": {
+      "types": "./fonts.d.ts",
+      "default": "./fonts.js"
+    },
+    "./chrome.css": "./chrome.css",
+    "./note-icons": {
+      "types": "./note-icons.d.ts",
+      "default": "./note-icons.jsx"
+    },
+    "./note-chart": {
+      "types": "./note-chart.d.ts",
+      "default": "./note-chart.jsx"
+    },
+    "./note-format": {
+      "types": "./note-format.d.ts",
+      "default": "./note-format.js"
+    },
+    "./note-bi-context": {
+      "types": "./note-bi-context.d.ts",
+      "default": "./note-bi-context.jsx"
+    },
+    "./note-bi": {
+      "types": "./note-bi.d.ts",
+      "default": "./note-bi.jsx"
+    },
+    "./note-document": {
+      "types": "./note-document.d.ts",
+      "default": "./note-document.jsx"
+    },
+    "./note-article": {
+      "types": "./note-article.d.ts",
+      "default": "./note-article.jsx"
+    },
+    "./note-document-data": {
+      "types": "./note-document-data.d.ts",
+      "default": "./note-document-data.js"
+    },
+    "./note-sandbox": {
+      "types": "./note-sandbox.d.ts",
+      "default": "./note-sandbox.jsx"
+    },
+    "./note-wasm-shared": {
+      "types": "./note-wasm-shared.d.ts",
+      "default": "./note-wasm-shared.js"
+    },
+    "./note-tabs": {
+      "types": "./note-tabs.d.ts",
+      "default": "./note-tabs.jsx"
+    },
+    "./note-document.css": "./note-document.css",
+    "./note-code": {
+      "types": "./note-code.d.ts",
+      "default": "./note-code.jsx"
+    },
+    "./note-code-data": {
+      "types": "./note-code-data.d.ts",
+      "default": "./note-code-data.js"
+    },
+    "./note-controls": {
+      "types": "./note-controls.d.ts",
+      "default": "./note-controls.jsx"
+    },
+    "./identity-icons": {
+      "types": "./identity-icons.d.ts",
+      "default": "./identity-icons.jsx"
+    },
+    "./identity-icons.css": "./identity-icons.css",
+    "./artifacts": {
+      "types": "./artifacts/index.d.ts",
+      "default": "./artifacts/index.jsx"
+    },
+    "./artifacts/dashboard": {
+      "types": "./artifacts/dashboard.d.ts",
+      "default": "./artifacts/dashboard.jsx"
+    }
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
+  },
+  "dependencies": {
+    "@memolab/config": "*",
+    "@radix-ui/react-popover": "^1.1.18",
+    "@radix-ui/react-select": "^2.3.2",
+    "@superset-ui/embedded-sdk": "0.4.0",
+    "@tableau/embedding-api": "3.16.1",
+    "lowlight": "^3.3.0",
+    "lucide-react": "^0.554.0",
+    "pdfjs-dist": "5.4.296",
+    "react-icons": "^5.7.0",
+    "react-markdown": "10.1.0",
+    "recharts": "^3.10.1"
+  }
+}

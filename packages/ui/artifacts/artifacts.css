@@ -1,0 +1,77 @@
+.artifact-card, .artifact-dialog {
+  color: var(--text-100, inherit);
+  border: 1px solid var(--border-300, color-mix(in srgb, currentColor 20%, transparent));
+  background: var(--bg-100, Canvas);
+  border-radius: 14px;
+  padding: 14px;
+  min-width: 0;
+}
+.artifact-card {
+  margin-block: 1rem;
+  border-color: var(--border-200, var(--border-300, color-mix(in srgb, currentColor 20%, transparent)));
+  border-radius: 0.75rem;
+  padding: var(--note-card-inset, 14px);
+  overflow-wrap: anywhere;
+}
+.artifact-header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.artifact-header > div:first-of-type { flex: 1; min-width: min(100%, 12rem); }
+.artifact-header small { display: block; opacity: .8; }
+.artifact-card .artifact-header > svg { color: var(--text-300, inherit); }
+.artifact-card .artifact-header small { opacity: 1; font-size: 0.75rem; color: var(--text-300, inherit); }
+.artifact-card .artifact-header .artifact-toolbar { padding: 0; }
+.artifact-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-block: 4px; }
+.artifact-toolbar label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.artifact-toolbar button, .artifact-toolbar a, .artifact-header button, .artifact-status button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px;
+  padding: 4px 10px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 8px;
+  background: transparent; color: inherit; font: inherit; font-size: .88em; cursor: pointer;
+  transition: background-color 140ms, color 140ms;
+}
+:is(.artifact-toolbar, .artifact-header, .artifact-status) button:hover:not(:disabled), .artifact-toolbar a:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.artifact-toolbar button:disabled { opacity: .55; cursor: default; }
+.artifact-toolbar button[aria-disabled='true'] { cursor: wait; }
+:is(.artifact-card, .artifact-dialog, .artifact-frame) :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.artifact-toolbar :is(select, input) { color: inherit; background: var(--bg-100, Canvas); border: 1px solid currentColor; border-radius: 6px; min-height: 34px; max-width: 100%; padding-inline: 6px; }
+.artifact-frame { min-width: 0; padding-block: 8px; }
+.artifact-frame-compact { max-height: 34rem; overflow: auto; margin-top: 8px; scrollbar-gutter: stable; }
+.artifact-frame :is(img, video, audio), .artifact-card img { max-width: 100%; }
+.artifact-frame img { max-height: 75dvh; object-fit: contain; display: block; margin-block: 8px; }
+.artifact-status { font-size: .9em; margin: 8px 0; }
+.artifact-frame pre, .artifact-code pre, pre.artifact-output-error { overflow: auto; white-space: pre; padding: 10px; background: color-mix(in srgb, currentColor 6%, transparent); border-radius: 8px; }
+.artifact-frame .artifact-code-wrap, .artifact-code .artifact-code-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.artifact-output-error { border-inline-start: 3px solid currentColor; }
+.artifact-dialog { width: min(94vw, 70rem); max-height: 90dvh; margin: auto; overflow: auto; }
+.artifact-dialog[open] { animation: artifact-dialog-in 200ms ease-out; }
+.artifact-dialog::backdrop { background: rgb(0 0 0 / .62); }
+.artifact-dialog > .artifact-header { justify-content: space-between; }
+.artifact-dialog > .artifact-header > .artifact-toolbar { flex: 0 0 auto; min-width: 0; max-width: 100%; }
+.artifact-table-scroll, .artifact-pdf-scroll { max-width: 100%; overflow: auto; }
+.artifact-table-scroll { max-height: 32rem; }
+.artifact-table-scroll table { border-collapse: collapse; width: max-content; min-width: 100%; margin: 0; }
+.artifact-table-scroll :is(td, th) { max-width: 25ch; padding: 5px 8px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+.artifact-table-scroll th button { text-align: start; cursor: pointer; }
+.artifact-csv-sample .note-dt-value {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.artifact-chart { margin: 8px 0; }
+.artifact-chart svg { max-width: 36rem; width: 100%; color: var(--neon-color, currentColor); }
+.artifact-pdf-page { position: relative; width: max-content; }
+.artifact-pdf-page canvas { display: block; }
+.artifact-pdf-page .textLayer { position: absolute; inset: 0; overflow: hidden; line-height: 1; }
+.artifact-pdf-page .textLayer :is(span, br) { position: absolute; color: transparent; white-space: pre; transform-origin: 0 0; }
+.artifact-pdf-page .textLayer > :not(.markedContent), .artifact-pdf-page .textLayer .markedContent span {
+  font-size: calc(var(--total-scale-factor) * var(--font-height, 1px));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1));
+}
+@keyframes artifact-dialog-in { from { opacity: 0; transform: translateY(4px); } }
+@media (max-width: 600px) {
+  .artifact-dialog { width: 100%; max-width: none; max-height: none; height: 100dvh; margin: 0; }
+  .artifact-toolbar :is(button, a) { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .artifact-dialog[open] { animation: none; }
+  .artifact-toolbar :is(button, a), .artifact-header button { transition: none; }
+}

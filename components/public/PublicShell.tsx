@@ -1,0 +1,299 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ArrowRight, Menu, Moon, Sun, Terminal, X } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
+import type { useThemeSettings } from '../../hooks/useThemeSettings';
+import { MEMOLAB_BRAND_NAME } from '../../lib/brand';
+import { MemoLogo } from '../shared/MemoLogo';
+import { cn } from '../../lib/utils';
+
+export interface PublicShellProps {
+  children: React.ReactNode;
+  themeSettings?: ReturnType<typeof useThemeSettings>;
+  mainClassName?: string;
+}
+
+interface NavItem {
+  to: string;
+  label: string;
+  match: (pathname: string) => boolean;
+}
+
+const PUBLIC_NAV_ITEMS: NavItem[] = [
+  { to: '/', label: 'Home', match: (p) => p === '/' },
+  { to: '/features', label: 'Features', match: (p) => p.startsWith('/features') },
+  { to: '/docs', label: 'Quick Start', match: (p) => p.startsWith('/docs') },
+  { to: '/about', label: 'About', match: (p) => p.startsWith('/about') },
+  { to: '/p', label: 'Public Memos', match: (p) => p === '/p' || p.startsWith('/p/') },
+];
+
+const THEME_OPTIONS = [
+  { id: 'memolab-light', label: 'Light', icon: Sun },
+  { id: 'memolab-dark', label: 'Dark', icon: Moon },
+  { id: 'memolab-terminal', label: 'Terminal', icon: Terminal },
+] as const;
+
+export function PublicThemeSwitcher({
+  themeSettings,
+  compact = true,
+}: {
+  themeSettings?: ReturnType<typeof useThemeSettings>;
+  compact?: boolean;
+}) {
+  if (!themeSettings) return null;
+
+  return (
+    <div
+      role="group"
+      aria-label="Theme appearance"
+      className="inline-flex items-center gap-0.5 rounded-field border border-base-300 bg-base-200/75 p-0.5 shrink-0"
+    >
+      {THEME_OPTIONS.map((opt) => {
+        const Icon = opt.icon;
+        const active = themeSettings.daisyTheme === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => themeSettings.setDaisyTheme(opt.id)}
+            aria-pressed={active}
+            aria-label={`${opt.label} theme`}
+            title={`${opt.label} theme`}
+            className={cn(
+              'btn border-0 rounded-[calc(var(--radius-field)-3px)] transition-[background-color,color,transform] duration-150',
+              compact
+                ? 'btn-square h-7 w-7 min-h-7 min-w-7 p-0'
+                : 'btn-sm h-8 min-h-8 px-2.5 gap-1.5',
+              active
+                ? 'bg-base-100 text-primary shadow-xs font-semibold'
+                : 'btn-ghost text-base-content/70 hover:text-base-content',
+            )}
+          >
+            <Icon size={13} aria-hidden="true" />
+            {!compact && <span className="text-xs">{opt.label}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PublicShell({
+  children,
+  themeSettings,
+  mainClassName,
+}: PublicShellProps) {
+  const { authenticated, setupRequired } = useAuth();
+  const location = useLocation();
+  const reduceMotion = useReducedMotion();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolled(window.scrollY > 8);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
+  const primaryHref = authenticated ? '/notes' : '/login';
+  const primaryLabel = authenticated
+    ? 'Open workspace'
+    : setupRequired
+      ? 'Set up admin'
+      : 'Sign in';
+
+  return (
+    <div className="min-h-screen flex flex-col bg-base-100 text-base-content">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn btn-primary btn-sm"
+      >
+        Skip to main content
+      </a>
+
+      <header
+        className={cn(
+          'sticky top-0 z-40 border-b bg-base-100/92 backdrop-blur-md transition-[border-color,box-shadow] duration-200',
+          scrolled ? 'border-base-300 shadow-xs' : 'border-base-300/70',
+        )}
+      >
+        <div className="navbar max-w-6xl mx-auto px-4 sm:px-6 min-h-16 h-16 flex items-center justify-between gap-3">
+          {/* Left: Brand mark + desktop navigation (inline flex prevents overlap at every width) */}
+          <div className="flex items-center gap-5 lg:gap-7 min-w-0">
+            <Link
+              to="/"
+              aria-label={`${MEMOLAB_BRAND_NAME} home`}
+              className="inline-flex items-center py-1 rounded-field focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary shrink-0"
+            >
+              <MemoLogo height={22} decorative />
+              <span className="sr-only">{MEMOLAB_BRAND_NAME}</span>
+            </Link>
+
+            <nav aria-label="Primary navigation" className="hidden lg:flex items-center min-w-0">
+              <ul className="flex items-center gap-0.5 lg:gap-1">
+                {PUBLIC_NAV_ITEMS.map((item) => {
+                  const active = item.match(location.pathname);
+                  return (
+                    <li key={item.to} className="shrink-0">
+                      <Link
+                        to={item.to}
+                        aria-current={active ? 'page' : undefined}
+                        className={cn(
+                          'btn btn-ghost btn-sm h-8 min-h-8 px-2.5 lg:px-3 text-[13px] font-medium whitespace-nowrap transition-[background-color,color] duration-150',
+                          active
+                            ? 'bg-primary/12 text-primary font-semibold'
+                            : 'text-base-content/75 hover:text-base-content hover:bg-base-200/75',
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          </div>
+
+          {/* Right: Compact theme switcher, single primary action, mobile drawer toggle */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden sm:flex">
+              <PublicThemeSwitcher themeSettings={themeSettings} compact />
+            </div>
+
+            {location.pathname !== '/login' && (
+              <Link
+                to={primaryHref}
+                className="ui-arrow-nudge btn btn-primary btn-sm h-9 min-h-9 sm:h-8 sm:min-h-8 px-3 sm:px-3.5 text-xs sm:text-[13px] gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <span>{primaryLabel}</span>
+                <ArrowRight size={13} className="ui-arrow-icon" aria-hidden="true" />
+              </Link>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="public-mobile-nav"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="btn btn-ghost btn-square h-10 w-10 min-h-10 min-w-10 lg:hidden shrink-0"
+            >
+              {mobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
+
+        <AnimatePresence initial={false}>
+          {mobileMenuOpen && (
+            <motion.div
+              id="public-mobile-nav"
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: reduceMotion ? 0.12 : 0.18, ease: [0.23, 1, 0.32, 1] }}
+              className="lg:hidden border-t border-base-300 bg-base-100/98 backdrop-blur-md px-4 py-3 space-y-3 shadow-sm"
+            >
+              <nav aria-label="Mobile navigation">
+                <ul className="menu menu-sm w-full p-0 gap-1">
+                  {PUBLIC_NAV_ITEMS.map((item) => {
+                    const active = item.match(location.pathname);
+                    return (
+                      <li key={item.to}>
+                        <Link
+                          to={item.to}
+                          aria-current={active ? 'page' : undefined}
+                          className={cn(
+                            'min-h-11 flex items-center text-sm',
+                            active ? 'menu-active font-semibold' : undefined,
+                          )}
+                        >
+                          {item.label}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </nav>
+
+              {themeSettings && (
+                <div className="pt-2.5 border-t border-base-300 flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-base-content/75">Appearance</span>
+                  <PublicThemeSwitcher themeSettings={themeSettings} compact={false} />
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </header>
+
+      <main id="main-content" tabIndex={-1} className={cn('flex-1 outline-none', mainClassName)}>
+        {children}
+      </main>
+
+      <footer className="border-t border-base-300 bg-base-200/55 text-base-content">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-12">
+          <div className="footer sm:footer-horizontal gap-8">
+            <aside className="max-w-xs space-y-3">
+              <Link
+                to="/"
+                aria-label={`${MEMOLAB_BRAND_NAME} home`}
+                className="inline-flex items-center rounded-field focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <MemoLogo height={22} decorative />
+                <span className="sr-only">{MEMOLAB_BRAND_NAME}</span>
+              </Link>
+              <p className="text-xs text-base-content/70 leading-relaxed">
+                Open-source analytical notebook with browser DuckDB-WASM, Pyodide, BI charts, and public publishing.
+              </p>
+              <span className="badge badge-outline badge-xs border-base-300 font-mono text-base-content/70">
+                MIT License
+              </span>
+            </aside>
+
+            <nav aria-label="Product pages">
+              <h2 className="footer-title text-base-content/70 opacity-100">Product</h2>
+              <Link to="/" className="link link-hover text-sm py-1 inline-flex items-center">Home</Link>
+              <Link to="/features" className="link link-hover text-sm py-1 inline-flex items-center">Features</Link>
+              <Link to="/p" className="link link-hover text-sm py-1 inline-flex items-center">Public Memos</Link>
+              <Link to={primaryHref} className="link link-hover text-sm py-1 inline-flex items-center">{primaryLabel}</Link>
+            </nav>
+
+            <nav aria-label="Self-hosting documentation">
+              <h2 className="footer-title text-base-content/70 opacity-100">Self-Hosting</h2>
+              <Link to="/docs" className="link link-hover text-sm py-1 inline-flex items-center">Quick Start</Link>
+              <Link to="/docs#skill" className="link link-hover text-sm py-1 inline-flex items-center">/memolab-pack Skill</Link>
+              <Link to="/docs#docker" className="link link-hover text-sm py-1 inline-flex items-center">Docker Compose</Link>
+              <Link to="/docs#env" className="link link-hover text-sm py-1 inline-flex items-center">Environment Variables</Link>
+              <Link to="/docs#scripts" className="link link-hover text-sm py-1 inline-flex items-center">NPM Scripts</Link>
+            </nav>
+
+            <nav aria-label="Open source project">
+              <h2 className="footer-title text-base-content/70 opacity-100">Open Source</h2>
+              <Link to="/about" className="link link-hover text-sm py-1 inline-flex items-center">About Memolab</Link>
+              <Link to="/about#architecture" className="link link-hover text-sm py-1 inline-flex items-center">Architecture</Link>
+              <Link to="/about#contributing" className="link link-hover text-sm py-1 inline-flex items-center">Contributing</Link>
+              <Link to="/about#license" className="link link-hover text-sm py-1 inline-flex items-center">MIT License</Link>
+            </nav>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
