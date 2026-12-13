@@ -11,7 +11,9 @@
 
 ## Feature preview
 
-[Watch the Memolab feature walkthrough (34 seconds, MP4)](./docs/videos/memolab-promotional-video.mp4)
+https://github.com/user-attachments/assets/ef42254e-911d-4154-81a1-86bdac65a573
+
+[Download the Memolab walkthrough (MP4)](./docs/videos/memolab-promotional-video.mp4)
 
 ![Memolab Workbench preview with a SQL query, two KPI cards, a monthly bar chart, and Europe selected in the region filter](./docs/images/workbench-preview.webp)
 
