@@ -8,7 +8,7 @@ import { revealNoteTarget } from '@memolab/ui/note-tabs';
 import { ArtifactNode, ImportedResultNode, DashboardEmbedNode, type InsertKind } from './tiptap-extensions/ArtifactNodes';
 import { ArtifactInsertDialog, type ArtifactRequest } from './ArtifactInsertDialog';
 import { DatasetImportDialog, type DatasetReplacementRequest } from './DatasetImportDialog';
-import type { DatasetStorageSource } from '../../lib/notes/datasetStorage';
+import type { DatasetStorageSource, ExternalDatasetSource } from '../../lib/notes/datasetStorage';
 import { NoteDashboardDialog } from './NoteDashboardDialog';
 import { NoteTemplateDialog } from './NoteTemplateDialog';
 import { requestDocumentFonts } from '@memolab/ui/fonts';
@@ -112,7 +112,7 @@ type IngestDataset = (
   storageSource: DatasetStorageSource | undefined,
   signal: AbortSignal,
   anchor: NoteInsertAnchor,
-  options?: { tableName?: string; autoRunAfterImport?: boolean },
+  options?: { tableName?: string; autoRunAfterImport?: boolean; externalSource?: ExternalDatasetSource },
 ) => Promise<void>;
 
 function insertNoteContent(editor: Editor, content: JSONContent | JSONContent[], anchor?: NoteInsertAnchor, offerRetry = true) {
@@ -171,7 +171,7 @@ function RuntimeDatasetBridge({
           false,
         );
         return Boolean(inserted);
-      }, { storageSource, signal, tableName: options?.tableName });
+      }, { storageSource, externalSource: options?.externalSource, signal, tableName: options?.tableName });
       toast.success(`Imported "${meta.tableName}"`, {
         description: `${meta.rowCount.toLocaleString()} rows × ${meta.columnCount.toLocaleString()} columns loaded.`,
       });
@@ -188,6 +188,7 @@ function RuntimeDatasetBridge({
 
 interface NoteEditorProps {
   kernelRegistry?: NoteKernelRegistry;
+  localOnly?: boolean;
   note: Note;
   headerHost?: HTMLElement | null;
   renderPageHeading?: (previewTitle?: string) => ReactNode;
@@ -216,7 +217,7 @@ const NoteImage = Image.extend({
   allowBase64: true,
 });
 
-export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, headerHost, renderPageHeading, onSave, onFlushReady, onCreateNoteFromMarkdown, onImportPortfolioDraft, onUpdateTitle }) => {
+export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, localOnly = false, headerHost, renderPageHeading, onSave, onFlushReady, onCreateNoteFromMarkdown, onImportPortfolioDraft, onUpdateTitle }) => {
   const [localRegistry] = useState(() => new NoteKernelRegistry());
   useEffect(() => () => localRegistry.destroy(), [localRegistry]);
   const navigate = useNavigate();
@@ -428,9 +429,11 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
         ];
       },
     }),
-    ArtifactNode.configure({ noteId: note.id, open: openArtifact }),
-    ImportedResultNode.configure({ noteId: note.id, open: openArtifact }),
-    DashboardEmbedNode.configure({ noteId: note.id, open: openArtifact }),
+    ...(!localOnly ? [
+      ArtifactNode.configure({ noteId: note.id, open: openArtifact }),
+      ImportedResultNode.configure({ noteId: note.id, open: openArtifact }),
+      DashboardEmbedNode.configure({ noteId: note.id, open: openArtifact }),
+    ] : []),
     StarterKit.configure({
       document: false,
       codeBlock: false,
@@ -439,7 +442,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
       underline: false,
     }),
     Placeholder.configure({
-      placeholder: "Type '/' for commands, markdown (# - [] >), or '[[' to link a page...",
+      placeholder: localOnly ? "Type '/' for commands…" : "Type '/' for commands, markdown (# - [] >), or '[[' to link a page...",
     }),
     TaskList,
     TaskItem.configure({
@@ -452,7 +455,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
       HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' },
     }),
     NoteLink,
-    NoteLinkSuggestion,
+    ...(!localOnly ? [NoteLinkSuggestion] : []),
     VideoNode,
     NoteImage,
     Underline,
@@ -476,18 +479,19 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
     ToggleNode,
     DatasetCardNode.configure({
       noteId: note.id,
-      onAttachSource: (source, position) => openArtifact({ kind: 'artifact', ...source, position }),
+      onAttachSource: localOnly ? undefined : (source, position) => openArtifact({ kind: 'artifact', ...source, position }),
       onReplace: replacement => setDatasetRequest({ replacement }),
     }),
-    PythonExecutionNode.configure({ noteId: note.id }),
+    PythonExecutionNode.configure({ noteId: localOnly ? '' : note.id }),
     SqlCellNode.configure({ noteId: note.id }),
     NoteFilterNode,
     SlashCommand.configure({
+      localOnly,
       onCsvImport: openDatasetPicker,
-      onSavedViewInsert: openSavedView,
-      onArtifactInsert: (kind: InsertKind) => openArtifact({ kind }),
+      onSavedViewInsert: localOnly ? undefined : openSavedView,
+      onArtifactInsert: localOnly ? undefined : (kind: InsertKind) => openArtifact({ kind }),
     }),
-  ], [note.id, openArtifact, openDatasetPicker, openSavedView]);
+  ], [note.id, localOnly, openArtifact, openDatasetPicker, openSavedView]);
 
   const editorProps = useMemo(() => ({
     attributes: {
@@ -774,6 +778,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
       if (dirtyRef.current || pendingSaveRef.current) throw new Error('The draft could not be saved. Retry the save before publishing.');
     });
     const image = () => {
+      if (localOnly) return;
       const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/png,image/jpeg,image/webp,image/gif';
       rememberInsert('image-file');
       input.onchange = () => {
@@ -787,7 +792,11 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
     const paste = (event: ClipboardEvent) => {
       if (!editor?.view.dom.contains(event.target as globalThis.Node)) return;
       const files = Array.from(event.clipboardData?.files || []).filter(file => file.type.startsWith('image/'));
-      if (files.length) { event.preventDefault(); files.forEach(file => handleImageUpload(file)); }
+      if (files.length) {
+        event.preventDefault();
+        if (localOnly) toast.info('Use Insert image by URL to add an image to this demo.');
+        else files.forEach(file => handleImageUpload(file));
+      }
     };
     const imageUrl = () => { rememberInsert('image-url'); setImageDialog(true); };
     const video = (event: Event) => {
@@ -801,7 +810,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
     window.addEventListener('memolab:notes_insert_image_url', imageUrl);
     document.addEventListener('paste', paste, true);
     return () => { window.removeEventListener('memolab:notes_insert_image_url', imageUrl); window.removeEventListener('memolab:notes_insert_image', image); window.removeEventListener('memolab:notes_insert_video', video); document.removeEventListener('paste', paste, true); };
-  }, [editor, handleImageUpload, onFlushReady, rememberInsert, takeInsertAnchor]);
+  }, [editor, handleImageUpload, localOnly, onFlushReady, rememberInsert, takeInsertAnchor]);
 
   const handleDragEnter = useCallback((e: React.DragEvent) => {
     if (!e.dataTransfer.types.includes('Files')) return;
@@ -832,7 +841,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
   const inlineImage = (file: File) => /^image\/(png|jpeg|webp|gif)$/.test(file.type);
   const handleDroppedFile = (file: File, range?: { from: number; to: number }, attach = false) => {
     if (!editor) return;
-    if (!attach && inlineImage(file)) {
+    if (!localOnly && !attach && inlineImage(file)) {
       handleImageUpload(file, captureNoteInsert(editor, range));
     } else if (!attach && (/\.(md|markdown|mdx)$/i.test(file.name) || /^text\/markdown$/i.test(file.type))) {
       rememberInsert('markdown', range);
@@ -840,7 +849,10 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
       setMarkdownDialogOpen(true);
     } else if (!attach && detectDatasetFormat(file.name, file.type)) {
       rememberInsert('dataset', range);
-      setDroppedDataset(file);
+      if (localOnly) setDatasetRequest({ file });
+      else setDroppedDataset(file);
+    } else if (localOnly) {
+      toast.info('Drop a Markdown file or a supported dataset to import it.');
     } else {
       rememberInsert('artifact', range);
       setArtifactRequest({ kind: !attach && /\.ipynb$/i.test(file.name) ? 'notebook' : 'artifact', file });
@@ -859,7 +871,10 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
 
     const position = editor.view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos;
     const range = typeof position === 'number' ? { from: position, to: position } : undefined;
-    if (files.length > 1 && !files.every(inlineImage)) {
+    if (localOnly) {
+      if (files.length === 1) handleDroppedFile(files[0], range);
+      else toast.info('Import one file at a time.');
+    } else if (files.length > 1 && !files.every(inlineImage)) {
       rememberInsert('drop', range);
       setDroppedFiles(files);
     } else for (const file of files) handleDroppedFile(file, range);
@@ -938,10 +953,11 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
   }, [note.title, editor, draftDoc]);
 
   const headerTools = editor && <>
-    <NoteInsertMenu editor={editor} onImageUpload={file => handleImageUpload(file, takeInsertAnchor('image-file'))}
+    <NoteInsertMenu editor={editor} localOnly={localOnly} onImageUpload={localOnly ? undefined : file => handleImageUpload(file, takeInsertAnchor('image-file'))}
       onImagePickerOpen={() => rememberInsert('image-file')} onImagePickerCancel={() => takeInsertAnchor('image-file')?.release()}
-      onOpenPageLink={openPageLinkPicker} onInsertTable={handleInsertTable} onArtifactInsert={kind => openArtifact({ kind })}
-      onCsvImport={openDatasetPicker} onSavedViewInsert={openSavedView} onMarkdownImport={() => openMarkdown()} />
+      onOpenPageLink={localOnly ? undefined : openPageLinkPicker} onInsertTable={handleInsertTable}
+      onArtifactInsert={localOnly ? undefined : kind => openArtifact({ kind })}
+      onCsvImport={openDatasetPicker} onSavedViewInsert={localOnly ? undefined : openSavedView} onMarkdownImport={() => openMarkdown()} />
     <NotePageActionsMenu
       onImportMarkdown={() => openMarkdown()}
       onImportPortfolioDraft={onImportPortfolioDraft}
@@ -985,7 +1001,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
     <NoteBiProvider key={note.id} document={draftDoc} urlSync={false}>
       <NoteRuntimeProvider noteId={note.id} noteTitle={note.title} registry={kernelRegistry ?? localRegistry} editor={editor} document={draftDoc}>
         <RuntimeDatasetBridge editor={editor} ingestRef={datasetIngestRef} />
-        {datasetRequest && <DatasetImportDialog noteId={note.id}
+        {datasetRequest && <DatasetImportDialog noteId={note.id} localOnly={localOnly}
           title={datasetRequest.replacement?.title ?? (datasetRequest.preferredTableName ? `Import "${datasetRequest.preferredTableName}" dataset` : undefined)}
           initialFile={datasetRequest.replacement?.initialFile ?? datasetRequest.file}
           preferredTableName={datasetRequest.preferredTableName}
@@ -993,14 +1009,15 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
             takeInsertAnchor('dataset')?.release();
             setDatasetRequest(null);
           }}
-          onImport={(file, source, signal, tableName) => {
-            if (datasetRequest.replacement) return datasetRequest.replacement.onImport(file, source, signal, tableName);
+          onImport={(file, source, signal, tableName, externalSource) => {
+            if (datasetRequest.replacement) return datasetRequest.replacement.onImport(file, source, signal, tableName, externalSource);
             const ingest = datasetIngestRef.current;
             const anchor = insertionAnchors.current.get('dataset');
             if (!ingest || !anchor?.resolve()) throw new Error('The original insertion point is unavailable. Close this dialog and choose another location.');
             return ingest(file, source, signal, anchor, {
               tableName: tableName || datasetRequest.preferredTableName,
               autoRunAfterImport: datasetRequest.autoRunAfterImport,
+              externalSource,
             });
           }}
           onAttach={choice => {
@@ -1052,6 +1069,12 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
                             }
                           }}
                           className="relative"
+                          onMouseDownCapture={event => {
+                            // ProseMirror treats clicks on nested button labels as clicks on the cell.
+                            if (event.target instanceof Element && event.target.closest('.note-compute-header button')) {
+                              event.stopPropagation();
+                            }
+                          }}
                           onDragStartCapture={event => {
                             // Bento tiles use their own drag handles to keep drops inside their layout.
                             if (editor?.view.dom.contains(event.target as Node)) event.preventDefault();
@@ -1097,7 +1120,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
                   {artifactRequest && (artifactRequest.kind === 'dashboard' ? <NoteDashboardDialog noteId={note.id} initial={artifactRequest.attrs} onClose={closeArtifact} onApply={attrs => insertArtifact([{ type: 'dashboardEmbed', attrs }])} />
                     : artifactRequest.kind === 'template' ? <NoteTemplateDialog onClose={closeArtifact} onInsert={insertArtifact} />
                     : <ArtifactInsertDialog noteId={note.id} request={artifactRequest} onClose={closeArtifact} onInsert={insertArtifact} />)}
-                  {imageDialog && <NoteImageDialog noteId={note.id}
+                  {imageDialog && <NoteImageDialog noteId={localOnly ? undefined : note.id}
                     onClose={() => { takeInsertAnchor('image-url')?.release(); setImageDialog(false); }}
                     onSave={attrs => { insertNoteContent(editor, { type: 'image', attrs }, takeInsertAnchor('image-url')); setImageDialog(false); }} />}
                   {videoDialog && <NoteVideoDialog initial={videoDialog}
@@ -1128,6 +1151,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
                     initialFile={markdownInitialFile}
                     currentNoteTitle={note.title}
                     currentNoteIsEmpty={draftInfo.wordCount === 0 && (currentDraft?.content?.length ?? 0) <= 1}
+                    allowNewPage={!localOnly}
                     onClose={() => {
                       takeInsertAnchor('markdown')?.release();
                       setMarkdownDialogOpen(false);
@@ -1284,6 +1308,7 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({ note, kernelRegistry, he
                       editor={editor}
                       initialHref={linkDialog.href}
                       initialNoteId={linkDialog.noteId}
+                      allowPageLinks={!localOnly}
                       rect={linkDialog.rect}
                       onClose={handleLinkDialogClose}
                     />

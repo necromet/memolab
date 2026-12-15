@@ -23,6 +23,7 @@ interface NoteMarkdownImportDialogProps {
   initialFile?: File | null;
   currentNoteTitle?: string;
   currentNoteIsEmpty?: boolean;
+  allowNewPage?: boolean;
   onImport: (payload: {
     mode: MarkdownImportMode;
     title: string;
@@ -39,13 +40,15 @@ export const NoteMarkdownImportDialog: React.FC<NoteMarkdownImportDialogProps> =
   initialFile,
   currentNoteTitle,
   currentNoteIsEmpty = false,
+  allowNewPage = true,
   onImport,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [filename, setFilename] = useState('');
   const [rawMarkdown, setRawMarkdown] = useState('');
   const [title, setTitle] = useState('');
-  const [mode, setMode] = useState<MarkdownImportMode>(currentNoteIsEmpty ? 'replace' : 'new-page');
+  const defaultMode = currentNoteIsEmpty ? 'replace' : allowNewPage ? 'new-page' : 'insert';
+  const [mode, setMode] = useState<MarkdownImportMode>(defaultMode);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -74,7 +77,7 @@ export const NoteMarkdownImportDialog: React.FC<NoteMarkdownImportDialogProps> =
     if (!open) return;
     setError(null);
     setSubmitting(false);
-    setMode(currentNoteTitle !== undefined ? (currentNoteIsEmpty ? 'replace' : 'new-page') : 'new-page');
+    setMode(currentNoteTitle !== undefined ? defaultMode : 'new-page');
     if (initialFile) {
       void loadFile(initialFile);
     } else {
@@ -82,7 +85,7 @@ export const NoteMarkdownImportDialog: React.FC<NoteMarkdownImportDialogProps> =
       setRawMarkdown('');
       setTitle('');
     }
-  }, [open, initialFile, currentNoteTitle, currentNoteIsEmpty]);
+  }, [open, initialFile, currentNoteTitle, defaultMode]);
 
   const parsed = useMemo(() => {
     if (!rawMarkdown) return null;
@@ -226,7 +229,7 @@ export const NoteMarkdownImportDialog: React.FC<NoteMarkdownImportDialogProps> =
                           Icon: Replace,
                         },
                       ]
-                    ).map(({ value, label, desc, Icon }) => {
+                    ).filter(option => allowNewPage || option.value !== 'new-page').map(({ value, label, desc, Icon }) => {
                       const active = mode === value;
                       return (
                         <button

@@ -5,6 +5,9 @@ let state: AuthState = {
   authenticated: false,
   setupRequired: false,
   allowRegistration: false,
+  oauthProviders: [],
+  oauthSignupAllowed: false,
+  demoEditorEnabled: false,
   user: null,
 };
 
@@ -45,6 +48,9 @@ export const authSession = {
           authenticated: Boolean(data.authenticated),
           setupRequired: Boolean(data.setupRequired),
           allowRegistration: Boolean(data.allowRegistration),
+          oauthProviders: Array.isArray(data.oauthProviders) ? data.oauthProviders : [],
+          oauthSignupAllowed: Boolean(data.oauthSignupAllowed),
+          demoEditorEnabled: Boolean(data.demoEditorEnabled),
           user: data.user || null,
         };
         setState(next);
@@ -65,6 +71,9 @@ export const authSession = {
       authenticated: true,
       setupRequired: false,
       allowRegistration,
+      oauthProviders: state.oauthProviders,
+      oauthSignupAllowed: state.oauthSignupAllowed,
+      demoEditorEnabled: state.demoEditorEnabled,
       user,
     });
   },
@@ -74,6 +83,9 @@ export const authSession = {
       authenticated: false,
       setupRequired,
       allowRegistration: state.allowRegistration,
+      oauthProviders: state.oauthProviders,
+      oauthSignupAllowed: state.oauthSignupAllowed,
+      demoEditorEnabled: state.demoEditorEnabled,
       user: null,
     });
   },

@@ -45,8 +45,9 @@ const ENV_VARS: EnvVarSpec[] = [
   { name: 'AUTO_MIGRATE', category: 'PostgreSQL', defaultValue: 'true', purpose: 'Automatically create and update core & storage tables on server boot.' },
   { name: 'SESSION_SECRET', category: 'Security & Auth', defaultValue: '32+ random chars', purpose: 'Signs PostgreSQL-backed session cookies (required in production).' },
   { name: 'DB_ENCRYPTION_KEY', category: 'Security & Auth', defaultValue: '32+ random chars', purpose: 'AES-256-GCM key encrypting external DB credentials and settings.' },
-  { name: 'MEMOLAB_ADMIN_USERNAME / PASSWORD', category: 'Security & Auth', defaultValue: 'unset (setup UI)', purpose: 'Optional bootstrap admin; if unset, /login shows Create Admin Account.' },
-  { name: 'MEMOLAB_ALLOW_REGISTRATION', category: 'Security & Auth', defaultValue: 'false', purpose: 'Allow self-service user registration on /login.' },
+  { name: 'MEMOLAB_ADMIN_USERNAME / PASSWORD', category: 'Security & Auth', defaultValue: 'unset', purpose: 'Create the initial admin on an empty database. Required on first production startup.' },
+  { name: 'MEMOLAB_ALLOW_REGISTRATION', category: 'Security & Auth', defaultValue: 'false', purpose: 'Allow visitors to create a password account on /register.' },
+  { name: 'MEMOLAB_DEMO_MODE', category: 'Security & Auth', defaultValue: 'false', purpose: 'Enable the browser-local demo editor and restrict the server workspace to admins.' },
   { name: 'STORAGE_ENABLED / STORAGE_BACKEND', category: 'Storage', defaultValue: 'true / local', purpose: 'Enable file artifacts via local disk, Amazon S3, or Cloudflare R2.' },
   { name: 'DATA_PROJECTS_ENABLED', category: 'Analytics & Embeds', defaultValue: 'false', purpose: 'Enable managed PostgreSQL Data Projects & Saved Views for CSV imports.' },
   { name: 'NOTE_DASHBOARDS_ENABLED', category: 'Analytics & Embeds', defaultValue: 'false', purpose: 'Allow Apache Superset & Tableau dashboard embeds inside memos.' },
@@ -129,6 +130,15 @@ export default function DocsPage({ themeSettings }: DocsPageProps) {
               <p className="text-base text-base-content/75 leading-relaxed max-w-[56ch]">
                 Run Memolab with Docker Compose for production self-hosting or launch the Vite + Express development stack locally against PostgreSQL 14+.
               </p>
+              <div>
+                <Link
+                  to="/docs/guide"
+                  className="ui-arrow-nudge link link-primary text-sm font-medium inline-flex items-center gap-1.5"
+                >
+                  <span>Read feature documentation &amp; all slash commands</span>
+                  <ArrowRight size={14} className="ui-arrow-icon" aria-hidden="true" />
+                </Link>
+              </div>
             </div>
 
             <div className="lg:col-span-5">
@@ -211,7 +221,7 @@ export default function DocsPage({ themeSettings }: DocsPageProps) {
                 Starts three coordinated containers from <code className="font-mono text-xs">docker-compose.yml</code>: <code className="font-mono text-xs">postgres:16-alpine</code>, <code className="font-mono text-xs">memolab</code> on port <code className="font-mono text-xs">3101</code>, and <code className="font-mono text-xs">memolab-worker</code> for background file preview parsing.
               </p>
               <p className="text-xs text-base-content/75 leading-relaxed">
-                Before launching in production, generate distinct 32+ character secrets for <code className="font-mono">SESSION_SECRET</code> and <code className="font-mono">DB_ENCRYPTION_KEY</code> using <code className="font-mono">openssl rand -hex 32</code>.
+                Use <code className="font-mono">openssl rand -hex 32</code> separately for the database password, session secret, encryption key, and initial admin password. The app listens on host loopback by default. See the README for public HTTPS hosting and the demo editor.
               </p>
             </div>
             <div className="lg:col-span-7 min-w-0">
@@ -219,7 +229,8 @@ export default function DocsPage({ themeSettings }: DocsPageProps) {
                 title="Docker Compose Setup"
                 lines={[
                   { prefix: '$', code: 'cp .env.example .env' },
-                  { prefix: '#', code: 'Set SESSION_SECRET, DB_ENCRYPTION_KEY, MEMOLAB_ADMIN_PASSWORD', tone: 'muted' },
+                  { prefix: '#', code: 'Set PUBLIC_ORIGIN=http://localhost:3101, PG_PASSWORD, SESSION_SECRET, DB_ENCRYPTION_KEY', tone: 'muted' },
+                  { prefix: '#', code: 'Set MEMOLAB_ADMIN_USERNAME and MEMOLAB_ADMIN_PASSWORD', tone: 'muted' },
                   { prefix: '$', code: 'docker compose up -d --build', tone: 'primary' },
                   { prefix: '→', code: 'Open http://localhost:3101', tone: 'success' },
                 ]}

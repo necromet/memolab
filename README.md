@@ -36,7 +36,7 @@ After starting Memolab, open the home page and switch regions in the telemetry p
    cp .env.example .env
    ```
 
-2. Set `PUBLIC_ORIGIN=http://localhost:3101`. Set `SESSION_SECRET` and `DB_ENCRYPTION_KEY` to two distinct random values of at least 32 characters. Set `MEMOLAB_ADMIN_USERNAME` and `MEMOLAB_ADMIN_PASSWORD` for the initial account.
+2. Set `PUBLIC_ORIGIN=http://localhost:3101`. Set `PG_PASSWORD`, `SESSION_SECRET`, `DB_ENCRYPTION_KEY`, and `MEMOLAB_ADMIN_PASSWORD` to independently generated values using `openssl rand -hex 32`. Set `MEMOLAB_ADMIN_USERNAME` for the initial account.
 3. Start Memolab, PostgreSQL, and the storage worker.
 
    ```sh
@@ -65,11 +65,20 @@ Use Node.js 22 or newer and a running PostgreSQL 14+ server.
 
 4. Open [localhost:5173](http://localhost:5173) and create your admin account. If you want the sample memos, run the seed below before creating an account.
 
+## Host a public demo
+
+Use a dedicated PostgreSQL database and storage for the demo. Set `MEMOLAB_DEMO_MODE=true` and `MEMOLAB_ALLOW_REGISTRATION=false`. Visitors can open published memos at `/p` and try the editor at `/demo` without an account. The sample draft and imported datasets stay in their browser. They can run SQL and Python, export Markdown, or reset the draft. Sign in with your admin account to edit and publish memos on the server.
+
+1. Set `PUBLIC_ORIGIN` to the demo's HTTPS origin. Leave `ALLOWED_ORIGINS` empty for a single-domain deployment.
+2. For the bundled Compose setup, put a host reverse proxy in front of `127.0.0.1:3101`. Enable `TRUST_PROXY=true` when one trusted proxy connects directly to MemoLab. Have that proxy overwrite client-supplied `X-Forwarded-For`, `X-Forwarded-Host`, and `X-Forwarded-Proto`. PostgreSQL is reachable through Compose's internal network.
+3. Start with the bootstrap credentials for an empty database, then sign in once to verify the deployed session. Production disables browser-based account setup. `MEMOLAB_ADMIN_PASSWORD` only creates the first account. For an existing instance, change its password in Settings. If it ran with the old default admin credentials, rotate the session secret as well to invalidate existing cookies. Changing `PG_PASSWORD` in an existing Compose volume requires updating the actual PostgreSQL role password too.
+4. Seed the sample publications if you want examples under `/p`. Share `/demo` for hands-on editing.
+
 ## Seed the demo
 
 ![Seeded Public Memos directory with nine results, category filters, and cover images for Mangrove Canopy Classifier, Library Seat Forecast, and Streetlight Repair Map](./docs/images/public-memos-preview.webp)
 
-Start the local app with a fresh PostgreSQL database dedicated to the demo. Leave `MEMOLAB_ADMIN_USERNAME` and `MEMOLAB_ADMIN_PASSWORD` unset so the seed can create the `memolab-demo` account. With the app running, generate a password and seed the database from a second terminal.
+For a local development instance with a fresh database and browser setup enabled, the seed can create the `memolab-demo` admin account. With the app running, generate a password and seed the database from a second terminal.
 
 ```sh
 export MEMOLAB_DEMO_PASSWORD="$(openssl rand -hex 24)"
@@ -77,6 +86,8 @@ npm run demo:seed -- http://localhost:5173
 ```
 
 Open [Public Memos](http://localhost:5173/p) to browse and search nine fictional memos across analytics, data engineering, software, and machine learning. Each memo includes a cover and sample findings. Save the demo password if you plan to sign in as `memolab-demo` or rerun the seed. The seed skips memos it has already published. [Seed source](./scripts/seed-public-memos.mjs)
+
+For a hosted demo, first bootstrap its administrator and then run `npm run demo:seed -- https://demo.example.com` with `MEMOLAB_DEMO_USERNAME` and `MEMOLAB_DEMO_PASSWORD` set to that administrator's username and password. Keep those credentials private.
 
 ### Try an analysis with sample data
 

@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="live-memo-art" viewBox="0 0 560 430" fill="none" role="img" aria-labelledby="memo-art-title">
+  <title id="memo-art-title">Code and data become a live chart on a spiral notebook</title>
+  <style>
+    .live-memo-art {
+      --ink: #745cec;
+      --paper: var(--bg-primary, #fff);
+      --edge: var(--bg-secondary, #f8f9fa);
+      color: var(--primary-color, var(--ink));
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    @media (prefers-color-scheme: dark) {
+      .live-memo-art {
+        --ink: #948aff;
+        --paper: var(--bg-primary, #0f1419);
+        --edge: var(--bg-secondary, #1a1f26);
+      }
+    }
+    .live-memo-art .satellite { animation: memo-hover 3.4s ease-in-out infinite }
+    .live-memo-art .orbit { animation: memo-orbit 6s linear infinite }
+    .live-memo-art .column { animation: memo-measure 3.5s ease-in-out infinite }
+    @keyframes memo-hover { 50% { transform: translateY(-11px) } }
+    @keyframes memo-measure { 50% { transform: scaleY(.68) } }
+    @keyframes memo-orbit { to { stroke-dashoffset: -52 } }
+    @media (prefers-reduced-motion: reduce) {
+      .live-memo-art, .live-memo-art * { animation: none !important }
+    }
+  </style>
+  <defs>
+    <path id="memo-art-star" fill="currentColor" d="M0-15Q1-1 14 0Q1 1 0 15Q-1 1-14 0Q-1-1 0-15Z"/>
+    <path id="memo-art-page" d="M80 236 292 130Q306 123 320 130L486 213Q500 220 486 227L274 333Q260 340 246 333L80 250Q66 243 80 236Z"/>
+    <g id="memo-art-ring">
+      <ellipse cx="0" cy="0" rx="6.5" ry="4" fill="var(--edge)" stroke-width="2.5"/>
+      <path d="M-26 13C-29-1-18-22-6-22Q4-22 0 0" stroke-width="8"/>
+      <path d="M-26 13C-29-1-18-22-6-22Q4-22 0 0" stroke-width="3" stroke="var(--paper)"/>
+    </g>
+    <linearGradient id="memo-art-tint" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".94"/>
+      <stop offset="1" stop-color="currentColor" stop-opacity=".55"/>
+    </linearGradient>
+    <path id="memo-art-cap" d="M-17 0 0-8.5 17 0 0 8.5Z" fill="var(--paper)"/>
+  </defs>
+
+  <ellipse cx="279" cy="359" rx="178" ry="24" fill="currentColor" opacity=".08"/>
+  <g stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="1.8" stroke-dasharray="4 9" opacity=".56" class="orbit">
+      <path d="M142 126C25 168-38 340 155 332S575 185 503 119"/>
+      <path d="M424 89C305 59 38 220 40 281M441 159C527 199 568 321 407 328"/>
+    </g>
+
+    <!-- Notebook cover, paper edges and ribbon -->
+    <use href="#memo-art-page" y="34" fill="currentColor" stroke-width="6"/>
+    <path d="M73 243v23q0 4 7 7l166 83q14 7 28 0l212-106q7-3 7-7v-23" fill="var(--edge)"/>
+    <path d="M260 336v24q7 0 14-4l212-106q7-3 7-7v-23Z" fill="currentColor" fill-opacity=".22" stroke="none"/>
+    <path d="M90 263l156 78q14 7 28 0l203-101M154 302l92 46q14 7 28 0l74-37m61-31 51-25" opacity=".52" stroke-width="2"/>
+    <path d="M351 306l34-17 22 11q5 2 5 8v40l-17-4-17 21v-40q0-6-5-8Z" fill="currentColor"/>
+    <path d="M386 331l18-9" stroke="var(--primary-foreground, var(--paper))" stroke-width="2.8"/>
+    <use href="#memo-art-page" fill="var(--paper)"/>
+    <path d="M110 221l187-93q9-4 20 1l167 83q16 8 2 15L274 333q-14 7-28 0L80 250q-14-7 0-14Z" fill="currentColor" fill-opacity=".055" stroke="none"/>
+    <path d="M113 220l187 93" stroke-width="2" opacity=".4"/>
+    <use href="#memo-art-ring" x="110" y="244"/>
+    <use href="#memo-art-ring" x="134" y="256"/>
+    <use href="#memo-art-ring" x="158" y="268"/>
+    <use href="#memo-art-ring" x="182" y="280"/>
+    <use href="#memo-art-ring" x="206" y="292"/>
+    <use href="#memo-art-ring" x="230" y="304"/>
+    <use href="#memo-art-ring" x="254" y="316"/>
+
+    <!-- Memo text and donut chart on the page -->
+    <g transform="matrix(1 -.5 1 .5 213 260)">
+      <path d="M0 0h57" stroke-width="9"/>
+      <path d="M0 21h82M0 38h69M0 55h46" opacity=".66" stroke-width="5"/>
+    </g>
+    <g transform="translate(391 218) scale(1 .5)" stroke-width="4">
+      <circle r="47" fill="currentColor" fill-opacity=".16"/>
+      <path d="M0 0v-47a47 47 0 1 1-42 68Z" fill="currentColor"/>
+      <path d="M0 0 37-29" stroke="var(--paper)" stroke-width="6"/>
+      <circle r="20" fill="var(--paper)"/>
+    </g>
+
+    <!-- Local origins keep each bar anchored to the page. -->
+    <path d="M149 233l37 18 181-90" opacity=".7"/>
+    <g transform="translate(180 224)">
+      <g class="column">
+        <path d="M-17 0v-45l17-8.5 17 8.5V0L0 8.5Z" fill="var(--paper)"/>
+        <path d="M-17 0v-45l17 8.5v45Z" fill="url(#memo-art-tint)"/>
+        <path d="M0 8.5v-45l17-8.5V0Z" fill="currentColor" fill-opacity=".24"/>
+        <use href="#memo-art-cap" y="-45"/>
+      </g>
+    </g>
+    <g transform="translate(225 201.5)">
+      <g class="column" style="animation-delay:-0.55s">
+        <path d="M-17 0v-82l17-8.5 17 8.5V0L0 8.5Z" fill="var(--paper)"/>
+        <path d="M-17 0v-82l17 8.5v82Z" fill="url(#memo-art-tint)"/>
+        <path d="M0 8.5v-82l17-8.5V0Z" fill="currentColor" fill-opacity=".24"/>
+        <use href="#memo-art-cap" y="-82"/>
+      </g>
+    </g>
+    <g transform="translate(270 179)">
+      <g class="column" style="animation-delay:-1.10s">
+        <path d="M-17 0v-61l17-8.5 17 8.5V0L0 8.5Z" fill="var(--paper)"/>
+        <path d="M-17 0v-61l17 8.5v61Z" fill="url(#memo-art-tint)"/>
+        <path d="M0 8.5v-61l17-8.5V0Z" fill="currentColor" fill-opacity=".24"/>
+        <use href="#memo-art-cap" y="-61"/>
+      </g>
+    </g>
+    <g transform="translate(315 156.5)">
+      <g class="column" style="animation-delay:-1.65s">
+        <path d="M-17 0v-112l17-8.5 17 8.5V0L0 8.5Z" fill="var(--paper)"/>
+        <path d="M-17 0v-112l17 8.5v112Z" fill="url(#memo-art-tint)"/>
+        <path d="M0 8.5v-112l17-8.5V0Z" fill="currentColor" fill-opacity=".24"/>
+        <use href="#memo-art-cap" y="-112"/>
+      </g>
+    </g>
+
+    <!-- Floating code window and database -->
+    <g class="satellite">
+      <g transform="translate(106 112) rotate(-12)" stroke-width="2.8">
+        <rect x="-48" y="-36" width="104" height="80" rx="10" fill="var(--edge)"/>
+        <rect x="-53" y="-42" width="104" height="80" rx="10" fill="var(--paper)"/>
+        <path d="M-53-23h104v-9q0-10-10-10h-84q-10 0-10 10Z" fill="currentColor" fill-opacity=".16"/>
+        <path d="M-41-32h.1m9 0h.1m9 0h.1" stroke-width="5"/>
+        <path d="M-17-3-29 8l12 11M15-3 27 8 15 19M4-7-6 23" stroke-width="4.5"/>
+      </g>
+    </g>
+    <g class="satellite" style="animation-delay:-1.5s">
+      <g transform="translate(459 114) rotate(12)" stroke-width="2.8">
+        <path d="M-38-25v54a38 14 0 0 0 76 0v-54" fill="var(--paper)"/>
+        <path d="M-38-25v54a38 14 0 0 0 76 0v-54" fill="currentColor" fill-opacity=".16"/>
+        <ellipse cy="-25" rx="38" ry="14" fill="var(--paper)"/>
+        <path d="M-38-7a38 14 0 0 0 76 0m-76 18a38 14 0 0 0 76 0"/>
+        <path d="M-26-6h.1m0 18h.1m0 18h.1" stroke-width="5"/>
+      </g>
+    </g>
+    <g stroke-width="2.8">
+      <circle cx="182" cy="55" r="5"/>
+      <circle cx="40" cy="206" r="4" fill="currentColor"/>
+      <circle cx="384" cy="132" r="4" fill="currentColor"/>
+      <circle cx="511" cy="273" r="6"/>
+      <circle cx="174" cy="365" r="4"/>
+    </g>
+  </g>
+  <use href="#memo-art-star" x="205" y="93"/>
+  <use href="#memo-art-star" x="383" y="55"/>
+  <use href="#memo-art-star" x="63" y="334"/>
+  <use href="#memo-art-star" x="471" y="335"/>
+  <use href="#memo-art-star" x="519" y="175"/>
+</svg>

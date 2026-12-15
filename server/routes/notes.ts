@@ -18,8 +18,28 @@ import { NOTE_IMAGE_FILENAME_HEADER } from '../../lib/native-agent/noteImagePath
 import { parsePortfolioDraft } from '../../lib/notes/portfolioDraft';
 import { attachBlockIds } from '../../lib/notes/noteMarkdown';
 import { checkProjectPlacement, createProjectSubpage, deleteNoteWithProjectPages, lockProjectPages, outlineInput, readProjectOutline, releaseProjectOutline, saveProjectOutline, subpageInput } from '../services/noteProjectPages';
+import { isAdminSession, requireAdmin, sessionUserId } from '../middleware/auth';
+import { memberLimits } from '../lib/securityConfig';
+import { storageConfig } from '../services/storage/config';
 
 const router = Router();
+
+function requireUserId(req: Request): string {
+  const id = sessionUserId(req);
+  if (!id) throw Object.assign(new Error('Authentication required'), { status: 401 });
+  return id;
+}
+
+async function assertNoteOwned(noteId: string, userId: string): Promise<void> {
+  const row = await getOne<{ id: string }>('SELECT id FROM notes WHERE id = $1 AND user_id = $2', [noteId, userId]);
+  if (!row) throw Object.assign(new Error('Note not found'), { status: 404 });
+}
+
+async function assertOptionalParentOwned(parentId: string | null | undefined, userId: string): Promise<void> {
+  if (!parentId) return;
+  const row = await getOne<{ id: string }>('SELECT id FROM notes WHERE id = $1 AND user_id = $2', [parentId, userId]);
+  if (!row) throw Object.assign(new Error('Parent note not found'), { status: 404 });
+}
 
 function safeJsonParse(str: string, fallback: any): any {
   try { return JSON.parse(str); } catch { return fallback; }
@@ -79,25 +99,27 @@ function buildTree<T extends { id: string; sortOrder: number; children: T[] }>(r
   return roots;
 }
 
-router.get('/', async (_req: Request, res: Response) => {
+router.get('/', async (req: Request, res: Response) => {
   try {
-    const rows = await getAll(`${NOTE_PUBLICATION_SELECT} ORDER BY n.sort_order ASC`);
+    const userId = requireUserId(req);
+    const rows = await getAll(`${NOTE_PUBLICATION_SELECT} WHERE n.user_id = $1 ORDER BY n.sort_order ASC`, [userId]);
     const tree = buildTree(rows, rowToNote);
     res.json({ notes: tree });
   } catch (error: any) {
     console.error('[notes GET] Error:', error.message);
-    res.status(500).json({ error: error.message });
+    res.status(error.status || 500).json({ error: error.message });
   }
 });
 
-router.get('/summary', async (_req: Request, res: Response) => {
+router.get('/summary', async (req: Request, res: Response) => {
   try {
+    const userId = requireUserId(req);
     const rows = await getAll(`
       SELECT n.id, n.title, n.icon, n.icon_color, n.parent_id, n.sort_order,
         n.is_favorite, n.is_published, n.portfolio_kind, n.portfolio_metadata->'supporting' AS supporting,
         (SELECT root_id FROM note_project_pages WHERE child_id = n.id ORDER BY stage LIMIT 1) AS project_root_id
-      FROM notes n ORDER BY n.sort_order ASC
-    `);
+      FROM notes n WHERE n.user_id = $1 ORDER BY n.sort_order ASC
+    `, [userId]);
     res.json({ notes: buildTree(rows, row => ({
       id: row.id,
       title: row.title,
@@ -114,34 +136,119 @@ router.get('/summary', async (_req: Request, res: Response) => {
     })) });
   } catch (error: any) {
     console.error('[notes/summary GET] Error:', error.message);
-    res.status(500).json({ error: error.message });
+    res.status(error.status || 500).json({ error: error.message });
   }
 });
 
-router.get('/flat', async (_req: Request, res: Response) => {
+router.get('/flat', async (req: Request, res: Response) => {
   try {
-    const rows = await getAll(`${NOTE_PUBLICATION_SELECT} ORDER BY n.sort_order ASC`);
+    const userId = requireUserId(req);
+    const rows = await getAll(`${NOTE_PUBLICATION_SELECT} WHERE n.user_id = $1 ORDER BY n.sort_order ASC`, [userId]);
     const notes = rows.map(rowToNote);
     res.json({ notes });
   } catch (error: any) {
     console.error('[notes/flat GET] Error:', error.message);
-    res.status(500).json({ error: error.message });
+    res.status(error.status || 500).json({ error: error.message });
+  }
+});
+
+router.get('/quota', async (req: Request, res: Response) => {
+  try {
+    const userId = requireUserId(req);
+    const admin = isAdminSession(req);
+    const limits = memberLimits();
+    const sConfig = storageConfig();
+    const counts = await getOne<{ note_count: string; image_bytes: string }>(
+      `SELECT
+        (SELECT COUNT(*)::text FROM notes WHERE user_id = $1) AS note_count,
+        (SELECT COALESCE(SUM(octet_length(i.image_data)), 0)::text
+         FROM note_image_assets i JOIN notes n ON n.id = i.note_id
+         WHERE n.user_id = $1) AS image_bytes`,
+      [userId],
+    );
+    let storageUsedBytes = 0;
+    let storageReservedBytes = 0;
+    if (sConfig.enabled) {
+      const storageTable = await getOne<{ name: string | null }>("SELECT to_regclass('storage_files') AS name");
+      if (storageTable?.name) {
+        const usageRow = await getOne<{ used_bytes: string; reserved_bytes: string }>(
+          `SELECT
+            (SELECT COALESCE(SUM(o.size), 0)::text
+             FROM storage_objects o JOIN storage_files f ON f.id = o.file_id
+             WHERE f.uploaded_by_user_id = $1 AND f.deleted_at IS NULL AND o.state = 'stored') AS used_bytes,
+            (SELECT COALESCE(SUM(u.reservation), 0)::text
+             FROM storage_uploads u JOIN storage_files f ON f.id = u.file_id
+             WHERE f.uploaded_by_user_id = $1 AND u.reservation > 0) AS reserved_bytes`,
+          [userId],
+        );
+        storageUsedBytes = Number(usageRow?.used_bytes || 0);
+        storageReservedBytes = Number(usageRow?.reserved_bytes || 0);
+      }
+    }
+    res.set('Cache-Control', 'no-store').json({
+      role: admin ? 'admin' : 'member',
+      notes: {
+        used: Number(counts?.note_count || 0),
+        limit: admin ? null : limits.maxNotesPerUser,
+      },
+      images: {
+        usedBytes: Number(counts?.image_bytes || 0),
+        limitBytes: admin ? null : limits.maxImageBytesPerUser,
+      },
+      storage: {
+        enabled: sConfig.enabled,
+        usedBytes: storageUsedBytes,
+        reservedBytes: storageReservedBytes,
+        quotaBytes: admin ? sConfig.quota : sConfig.userQuotaBytes,
+        maxUploadBytes: admin ? sConfig.maxUploadBytes : sConfig.userMaxUploadBytes,
+      },
+    });
+  } catch (error: any) {
+    res.status(error.status || 500).json({ error: error.message || 'Could not load quota information' });
   }
 });
 
 if (process.env.DATA_PROJECTS_ENABLED === 'true') {
-  router.use(noteDataViews);
+  router.use(requireAdmin, noteDataViews);
 }
 router.use(noteArtifacts);
 
-router.get('/:noteId/images/:imageId', serveNoteImage());
-router.get('/:noteId/images/:imageId/download', serveNoteImage(false, true));
+router.get('/:noteId/images/:imageId', async (req, res, next) => {
+  try {
+    await assertNoteOwned(String(req.params.noteId), requireUserId(req));
+    next();
+  } catch (error: any) { res.status(error.status || 500).json({ error: error.message }); }
+}, serveNoteImage());
+router.get('/:noteId/images/:imageId/download', async (req, res, next) => {
+  try {
+    await assertNoteOwned(String(req.params.noteId), requireUserId(req));
+    next();
+  } catch (error: any) { res.status(error.status || 500).json({ error: error.message }); }
+}, serveNoteImage(false, true));
 
 router.post('/:noteId/images', express.raw({ inflate: false, type: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], limit: '5mb' }), async (req, res) => {
   try {
+    const userId = requireUserId(req);
     const noteId = String(req.params.noteId);
-    if (!await getOne('SELECT id FROM notes WHERE id=$1', [noteId])) return res.status(404).json({ error: 'Note not found' });
+    await assertNoteOwned(noteId, userId);
     if (!Buffer.isBuffer(req.body)) return res.status(400).json({ error: 'Upload a PNG, JPEG, WebP or GIF image' });
+    if (!isAdminSession(req)) {
+      const { maxImageBytesPerUser } = memberLimits();
+      if (maxImageBytesPerUser === 0) {
+        return res.status(403).json({ error: 'Image uploads are disabled for member accounts. Insert an HTTPS image URL instead.' });
+      }
+      const usage = await getOne<{ total: string }>(
+        `SELECT COALESCE(SUM(octet_length(i.image_data)), 0)::text AS total
+         FROM note_image_assets i JOIN notes n ON n.id = i.note_id
+         WHERE n.user_id = $1`,
+        [userId],
+      );
+      if (Number(usage?.total || 0) + req.body.length > maxImageBytesPerUser) {
+        return res.status(409).json({
+          error: `Image upload exceeds your ${(maxImageBytesPerUser / (1024 * 1024)).toFixed(0)} MiB personal image quota. Delete unused images or use an HTTPS image URL.`,
+        });
+      }
+    }
     const asset = await storeNoteImage({ id: `image_${randomBytes(20).toString('hex')}`, noteId, bytes: req.body, mimeType: req.get('Content-Type')!.split(';')[0], filename: uploadedImageFilename(req.get(NOTE_IMAGE_FILENAME_HEADER)) });
     res.status(201).json(noteImageResult(asset));
   } catch (error: any) { res.status(error.status || 400).json({ error: error.message }); }
@@ -149,6 +256,8 @@ router.post('/:noteId/images', express.raw({ inflate: false, type: ['image/png',
 
 for (const action of ['publish', 'unpublish']) router.post(`/:id/${action}`, async (req, res) => {
   try {
+    const userId = requireUserId(req);
+    await assertNoteOwned(String(req.params.id), userId);
     const selection = linkedPublicationInput.optional().safeParse(action === 'publish' ? req.body.linkedPages : undefined);
     if (!selection.success) return res.status(400).json({ error: 'Review the linked drafts before publishing.' });
     const row = await setNotePublication(String(req.params.id), req.body.expectedUpdatedAt, action === 'publish', req.body.expectedOutlineRevision, selection.data);
@@ -158,30 +267,52 @@ for (const action of ['publish', 'unpublish']) router.post(`/:id/${action}`, asy
 
 router.get('/:id/linked-publication', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  try { res.json(await readNotePublicationLinks(String(req.params.id))); }
+  try {
+    const userId = requireUserId(req);
+    await assertNoteOwned(String(req.params.id), userId);
+    res.json(await readNotePublicationLinks(String(req.params.id)));
+  }
   catch (error: any) { res.status(error.status || 500).json({ error: error.status === 404 ? error.message : 'Could not load linked drafts.' }); }
 });
 
 router.get('/:id/project-pages', async (req, res) => {
-  try { res.json(await readProjectOutline(String(req.params.id))); }
+  try {
+    await assertNoteOwned(String(req.params.id), requireUserId(req));
+    res.json(await readProjectOutline(String(req.params.id)));
+  }
   catch (error: any) { res.status(error.status || 500).json({ error: error.message }); }
 });
 router.put('/:id/project-pages', async (req, res) => {
   const input = outlineInput.safeParse(req.body);
   if (!input.success) return res.status(400).json({ error: 'Send a valid outline and its saved revision, with at most 250 pages.' });
-  try { res.json(await saveProjectOutline(String(req.params.id), input.data)); }
+  try {
+    await assertNoteOwned(String(req.params.id), requireUserId(req));
+    res.json(await saveProjectOutline(String(req.params.id), input.data));
+  }
   catch (error: any) { res.status(error.status || 500).json({ error: error.message }); }
 });
 router.post('/:id/project-pages', async (req, res) => {
   const input = subpageInput.safeParse(req.body);
   if (!input.success) return res.status(400).json({ error: 'Enter a title and choose a parent page.' });
-  try { res.status(201).json(await createProjectSubpage(String(req.params.id), input.data)); }
+  try {
+    const userId = requireUserId(req);
+    await assertNoteOwned(String(req.params.id), userId);
+    if (!isAdminSession(req)) {
+      const { maxNotesPerUser } = memberLimits();
+      const existingCount = await getOne<{ count: string }>('SELECT COUNT(*)::text AS count FROM notes WHERE user_id = $1', [userId]);
+      if (maxNotesPerUser > 0 && Number(existingCount?.count || 0) >= maxNotesPerUser) {
+        return res.status(409).json({ error: `You have reached the maximum of ${maxNotesPerUser} memos per account.` });
+      }
+    }
+    res.status(201).json(await createProjectSubpage(String(req.params.id), input.data));
+  }
   catch (error: any) { res.status(error.status || 500).json({ error: error.message }); }
 });
 
 router.get('/:id', async (req: Request, res: Response) => {
   try {
-    const row = await getOne(`${NOTE_PUBLICATION_SELECT} WHERE n.id = $1`, [req.params.id]);
+    const userId = requireUserId(req);
+    const row = await getOne(`${NOTE_PUBLICATION_SELECT} WHERE n.id = $1 AND n.user_id = $2`, [req.params.id, userId]);
     if (!row) {
       res.status(404).json({ error: 'Note not found' });
       return;
@@ -189,7 +320,7 @@ router.get('/:id', async (req: Request, res: Response) => {
     res.json({ note: rowToNote(row) });
   } catch (error: any) {
     console.error('[notes/:id GET] Error:', error.message);
-    res.status(500).json({ error: error.message });
+    res.status(error.status || 500).json({ error: error.message });
   }
 });
 
@@ -211,6 +342,17 @@ function validateTabWrite<T>(blocks: T): T {
 router.post('/', async (req: Request, res: Response) => {
   const importingPortfolio = Object.hasOwn(req.body ?? {}, 'portfolioDraft');
   try {
+    const userId = requireUserId(req);
+    const enforceNoteCap = async () => {
+      if (isAdminSession(req)) return;
+      const { maxNotesPerUser } = memberLimits();
+      if (maxNotesPerUser <= 0) return;
+      const existingCount = await getOne<{ count: string }>('SELECT COUNT(*)::text AS count FROM notes WHERE user_id = $1', [userId]);
+      if (Number(existingCount?.count || 0) >= maxNotesPerUser) {
+        throw Object.assign(new Error(`You have reached the maximum of ${maxNotesPerUser} memos per account.`), { status: 409 });
+      }
+    };
+
     if (importingPortfolio) {
       let draft;
       try {
@@ -219,13 +361,14 @@ router.post('/', async (req: Request, res: Response) => {
       } catch (error: any) {
         return res.status(400).json({ error: error.message });
       }
+      await enforceNoteCap();
       const { slug, summary, coverUrl, metadata } = draft.portfolio;
       const row = await runReturning(`INSERT INTO notes
-        (id, title, blocks_json, sort_order, portfolio_kind, slug, summary, cover_url, portfolio_metadata)
-        SELECT $1, $2, $3, COALESCE(MAX(sort_order), -1) + 1, 'project', $4, $5, $6, $7::jsonb
-        FROM notes WHERE parent_id IS NULL RETURNING *`,
+        (id, title, blocks_json, sort_order, portfolio_kind, slug, summary, cover_url, portfolio_metadata, user_id)
+        SELECT $1, $2, $3, COALESCE(MAX(sort_order), -1) + 1, 'project', $4, $5, $6, $7::jsonb, $8
+        FROM notes WHERE parent_id IS NULL AND user_id = $8 RETURNING *`,
       [randomBytes(8).toString('hex'), draft.title, JSON.stringify(attachBlockIds(draft.document)),
-        slug, summary, coverUrl ?? null, JSON.stringify(metadata)]);
+        slug, summary, coverUrl ?? null, JSON.stringify(metadata), userId]);
       return res.status(201).json({ note: rowToNote(row) });
     }
     const { title, icon, parentId } = req.body;
@@ -235,13 +378,15 @@ router.post('/', async (req: Request, res: Response) => {
       if (presentations.length || sources.length) throw Object.assign(new Error('Create the note before adding note-owned artifacts.'), { status: 400 });
     }
     const parent = parentId || null;
+    await assertOptionalParentOwned(parent, userId);
     const create = async () => {
+      await enforceNoteCap();
       const id = randomBytes(8).toString('hex');
       const blocksJson = JSON.stringify(blocks || [{ id: randomBytes(4).toString('hex'), type: 'paragraph', content: '' }]);
-      const row = await runReturning(`INSERT INTO notes (id, title, icon, parent_id, sort_order, blocks_json)
-        SELECT $1, $2, $3, $4, COALESCE(MAX(sort_order), -1) + 1, $5
-        FROM notes WHERE parent_id IS NOT DISTINCT FROM $4::text RETURNING *`,
-      [id, title || 'Untitled', icon || 'FileText', parent, blocksJson]);
+      const row = await runReturning(`INSERT INTO notes (id, title, icon, parent_id, sort_order, blocks_json, user_id)
+        SELECT $1, $2, $3, $4, COALESCE(MAX(sort_order), -1) + 1, $5, $6
+        FROM notes WHERE parent_id IS NOT DISTINCT FROM $4::text AND user_id = $6 RETURNING *`,
+      [id, title || 'Untitled', icon || 'FileText', parent, blocksJson, userId]);
       return { note: rowToNote(row) };
     };
     if (req.body.reuseRecentBlank !== true || title !== undefined || icon !== undefined || blocks !== undefined) {
@@ -250,10 +395,10 @@ router.post('/', async (req: Request, res: Response) => {
     }
 
     const result = await transaction(async () => {
-      await query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`notes:new-page:${parent ?? ''}`]);
+      await query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`notes:new-page:${userId}:${parent ?? ''}`]);
       const latest = await getOne(`SELECT *, updated_at = created_at AS untouched FROM notes
-        WHERE parent_id IS NOT DISTINCT FROM $1::text AND created_at >= clock_timestamp() - INTERVAL '5 minutes'
-        ORDER BY created_at DESC, sort_order DESC, id DESC LIMIT 1 FOR UPDATE`, [parent]);
+        WHERE user_id = $2 AND parent_id IS NOT DISTINCT FROM $1::text AND created_at >= clock_timestamp() - INTERVAL '5 minutes'
+        ORDER BY created_at DESC, sort_order DESC, id DESC LIMIT 1 FOR UPDATE`, [parent, userId]);
       if (latest?.untouched && latest.title === 'Untitled' && latest.icon === 'FileText' && !latest.is_published) {
         const blocks = safeJsonParse(latest.blocks_json, null);
         if ((Array.isArray(blocks) || (blocks?.type === 'doc' && Array.isArray(blocks.content))) &&
@@ -265,7 +410,7 @@ router.post('/', async (req: Request, res: Response) => {
     });
     res.json(result);
   } catch (error: any) {
-    if (importingPortfolio && error.code === '23505' && error.constraint === 'idx_notes_slug_unique') {
+    if (importingPortfolio && error.code === '23505' && ['idx_notes_slug_unique', 'idx_notes_user_slug_unique'].includes(error.constraint)) {
       return res.status(409).json({ error: 'A Memo page already uses this slug. Open that page or use a different slug in the bundle.' });
     }
     console.error('[notes POST] Error:', error.message);
@@ -275,6 +420,11 @@ router.post('/', async (req: Request, res: Response) => {
 
 router.put('/:id', async (req: Request, res: Response) => {
   try {
+    const userId = requireUserId(req);
+    await assertNoteOwned(String(req.params.id), userId);
+    if (req.body.parentId !== undefined) {
+      await assertOptionalParentOwned(req.body.parentId, userId);
+    }
     if (req.body.isPublished !== undefined && typeof req.body.isPublished !== 'boolean') return res.status(400).json({ error: 'Publishing state must be true or false' });
     if (req.body.iconColor !== undefined && req.body.iconColor !== null && (typeof req.body.iconColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(req.body.iconColor))) {
       res.status(400).json({ error: 'Icon color must be a six-digit hex color or null' });
@@ -285,7 +435,8 @@ router.put('/:id', async (req: Request, res: Response) => {
         await lockProjectPages();
       }
       return guardedResourceSave('notes', String(req.params.id), req.body.expectedUpdatedAt, async () => {
-        const existing = await getOne(`${NOTE_PUBLICATION_SELECT} WHERE n.id = $1`, [req.params.id]) as any;
+        const existing = await getOne(`${NOTE_PUBLICATION_SELECT} WHERE n.id = $1 AND n.user_id = $2`, [req.params.id, userId]) as any;
+        if (!existing) throw Object.assign(new Error('Note not found'), { status: 404 });
 
         const { title, icon, coverUrl, parentId, sortOrder, isFavorite, isPublished, slug, summary } = req.body;
         const kind = req.body.portfolioKind ?? existing.portfolio_kind ?? 'article';
@@ -313,8 +464,8 @@ router.put('/:id', async (req: Request, res: Response) => {
         const newPublishedAt = isPublished && !existing.published_at ? new Date() : (!newIsPublished ? null : existing.published_at);
 
         const updatedRow = await runReturning(
-          'UPDATE notes SET title = $1, icon = $2, cover_url = $3, parent_id = $4, sort_order = $5, blocks_json = $6, is_favorite = $7, is_published = $8, slug = $9, summary = $10, published_at = $11, icon_color = $12, portfolio_kind = $13, portfolio_project_key = $14, portfolio_metadata = $15::jsonb, updated_at = clock_timestamp() WHERE id = $16 RETURNING *',
-          [newTitle, newIcon, newCoverUrl, newParentId, newSortOrder, newBlocksJson, newIsFavorite, newIsPublished, newSlug, newSummary, newPublishedAt, newIconColor, kind, projectKey, JSON.stringify(metadata), req.params.id]
+          'UPDATE notes SET title = $1, icon = $2, cover_url = $3, parent_id = $4, sort_order = $5, blocks_json = $6, is_favorite = $7, is_published = $8, slug = $9, summary = $10, published_at = $11, icon_color = $12, portfolio_kind = $13, portfolio_project_key = $14, portfolio_metadata = $15::jsonb, updated_at = clock_timestamp() WHERE id = $16 AND user_id = $17 RETURNING *',
+          [newTitle, newIcon, newCoverUrl, newParentId, newSortOrder, newBlocksJson, newIsFavorite, newIsPublished, newSlug, newSummary, newPublishedAt, newIconColor, kind, projectKey, JSON.stringify(metadata), req.params.id, userId]
         );
 
         if (isPublished === true) {
@@ -335,6 +486,8 @@ router.put('/:id', async (req: Request, res: Response) => {
 
 router.delete('/:id', async (req: Request, res: Response) => {
   try {
+    const userId = requireUserId(req);
+    await assertNoteOwned(String(req.params.id), userId);
     const deleted = await deleteNoteWithProjectPages(String(req.params.id));
     if (!deleted) {
       res.status(404).json({ error: 'Note not found' });
@@ -349,11 +502,14 @@ router.delete('/:id', async (req: Request, res: Response) => {
 
 router.put('/:id/move', async (req: Request, res: Response) => {
   try {
+    const userId = requireUserId(req);
     const { parentId, sortOrder } = req.body;
+    await assertNoteOwned(String(req.params.id), userId);
+    await assertOptionalParentOwned(parentId, userId);
     const row = await transaction(async () => {
       await lockProjectPages();
-      const updated = await run('UPDATE notes SET parent_id=$1, sort_order=COALESCE($2,sort_order), updated_at=NOW() WHERE id=$3',
-        [parentId || null, sortOrder ?? null, req.params.id]);
+      const updated = await run('UPDATE notes SET parent_id=$1, sort_order=COALESCE($2,sort_order), updated_at=NOW() WHERE id=$3 AND user_id=$4',
+        [parentId || null, sortOrder ?? null, req.params.id, userId]);
       if (!updated.rowCount) return;
       return getOne(`${NOTE_PUBLICATION_SELECT} WHERE n.id=$1`, [req.params.id]);
     });
@@ -362,12 +518,13 @@ router.put('/:id/move', async (req: Request, res: Response) => {
     res.json({ note: rowToNote(row) });
   } catch (error: any) {
     console.error('[notes/:id/move PUT] Error:', error.message);
-    res.status(500).json({ error: error.message });
+    res.status(error.status || 500).json({ error: error.message });
   }
 });
 
 router.put('/batch/reorder', async (req: Request, res: Response) => {
   try {
+    const userId = requireUserId(req);
     const { order } = req.body;
     if (!Array.isArray(order)) {
       res.status(400).json({ error: 'order must be an array of { id, sortOrder }' });
@@ -385,15 +542,15 @@ router.put('/batch/reorder', async (req: Request, res: Response) => {
         `UPDATE notes AS n
          SET sort_order = u.sort_order, updated_at = NOW()
          FROM UNNEST($1::text[], $2::int[]) AS u(id, sort_order)
-         WHERE n.id = u.id`,
-        [[...byId.keys()], [...byId.values()]]
+         WHERE n.id = u.id AND n.user_id = $3`,
+        [[...byId.keys()], [...byId.values()], userId]
       );
     }
 
     res.json({ success: true });
   } catch (error: any) {
     console.error('[notes/batch/reorder PUT] Error:', error.message);
-    res.status(500).json({ error: error.message });
+    res.status(error.status || 500).json({ error: error.message });
   }
 });
 

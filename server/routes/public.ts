@@ -1,8 +1,7 @@
-import { Router, type Request, type Response, type RequestHandler } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { query, transaction } from '../db/pg';
 import { serveNoteImage } from './noteImages';
 import {
-  publicPortfolioEntries,
   findPublicPublication,
   publicPublicationEntry,
   publicPortfolioMarkdown,
@@ -19,35 +18,6 @@ import {
 export function createPublicRouter() {
   const router = Router();
   router.use(publicNoteArtifacts);
-
-  router.get('/projects', async (_req: Request, res: Response) => {
-    try {
-      const projects = (await publicPortfolioEntries())
-        .filter((entry) => entry.kind === 'project')
-        .map((entry) => ({
-          id: entry.projectKey || entry.slug,
-          title: entry.title,
-          description: entry.summary || '',
-          technologies: entry.technologies || [],
-          logo: entry.logo || '',
-          githubLink: entry.githubLink,
-        }));
-      res.set('Cache-Control', 'no-store').json({ projects });
-    } catch {
-      res.status(500).json({ error: 'Could not load projects' });
-    }
-  });
-
-  const serveEntries: RequestHandler = async (_req, res) => {
-    try {
-      const entries = await publicPortfolioEntries();
-      res.set('Cache-Control', 'no-store').json({ entries });
-    } catch {
-      res.status(500).json({ error: 'Could not load published pages' });
-    }
-  };
-  router.get('/pages', serveEntries);
-  router.get('/portfolio', serveEntries);
 
   const serveProjectArticles: RequestHandler = async (req, res) => {
     try {
@@ -68,7 +38,8 @@ export function createPublicRouter() {
       const markdown = req.query.format === 'markdown';
       const page = await transaction(async () => {
         await query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-        const row = await findPublicPublication(String(req.params.slug));
+        const username = req.params.username ? String(req.params.username) : undefined;
+        const row = await findPublicPublication(String(req.params.slug), username);
         if (!row) return null;
         if (req.params.linkedId) {
           const { canonicalPath, title } = await publicPublicationEntry(row);
@@ -110,26 +81,14 @@ export function createPublicRouter() {
       res.status(500).json({ error: 'Could not load this page' });
     }
   };
-  router.get('/pages/:slug', servePublication);
+  router.get('/pages/:username/:slug/linked/:linkedId', servePublication);
+  router.get('/pages/:username/:slug', servePublication);
   router.get('/pages/:slug/linked/:linkedId', servePublication);
-  router.get('/portfolio/:slug', servePublication);
+  router.get('/pages/:slug', servePublication);
+  router.get('/portfolio/:username/:slug/linked/:linkedId', servePublication);
+  router.get('/portfolio/:username/:slug', servePublication);
   router.get('/portfolio/:slug/linked/:linkedId', servePublication);
-
-  router.get('/notes', async (_req, res) => {
-    try {
-      res.set('Cache-Control', 'no-store').json({
-        notes: (await publicPortfolioEntries())
-          .filter((entry) => entry.canonicalPath)
-          .sort(
-            (left, right) =>
-              (Date.parse(right.publishedAt || '') || 0) -
-              (Date.parse(left.publishedAt || '') || 0),
-          ),
-      });
-    } catch {
-      res.status(500).json({ error: 'Could not load published notes' });
-    }
-  });
+  router.get('/portfolio/:slug', servePublication);
 
   router.get('/notes/:noteId/images/:imageId', serveNoteImage(true));
   router.get(

@@ -10,10 +10,11 @@ import rateLimit from 'express-rate-limit';
 import session from 'express-session';
 import { initializeDatabaseWithRetry, pool } from './db/index';
 import { PostgresSessionStore } from './db/sessionStore';
-import { requireAuth } from './middleware/auth';
-import { registerJsonBodyParsers, createRequestErrorHandler } from './middleware/jsonBody';
+import { requireAdmin, requireAuth } from './middleware/auth';
+import { registerJsonBodyParsers, createRequestErrorHandler, protectProductionApiErrors } from './middleware/jsonBody';
 import { SESSION_COOKIE_NAME, allowedOrigins, sessionCookieOptions, trustedOriginGuard } from './lib/origins';
-import { validateSecurityConfig } from './lib/securityConfig';
+import { externalDatasetConfig, validateSecurityConfig } from './lib/securityConfig';
+import { NOTES_SANDBOX_ASSETS_PREFIX, NOTES_SANDBOX_PATH, SANDBOX_CSP_HEADER } from '../lib/notes/wasm/sandboxPolicy';
 import { installConsoleTimestampPrefix, requestLoggerMiddleware } from './lib/logStore';
 import { dashboardOrigins } from './services/noteArtifacts/dashboards';
 import { createAuthRouter } from './routes/auth';
@@ -39,6 +40,13 @@ const sessionSecret = process.env.SESSION_SECRET?.trim() || 'memolab-dev-session
 const cookieOptions = sessionCookieOptions(process.env);
 const corsOrigins = allowedOrigins(process.env);
 
+const externalDatasets = externalDatasetConfig(process.env);
+const externalDatasetConnectSrc = !externalDatasets.enabled
+  ? []
+  : externalDatasets.allowedHosts
+    ? externalDatasets.allowedHosts.map(host => `https://${host}`)
+    : ['https:'];
+
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'same-origin' },
@@ -52,10 +60,18 @@ app.use(
         mediaSrc: ["'self'", 'blob:', 'https:'],
         workerSrc: ["'self'", 'blob:'],
         frameSrc: ["'self'", ...dashboardOrigins()],
-        connectSrc: ["'self'", 'https://cdn.jsdelivr.net', 'https://extensions.duckdb.org', 'https://pypi.org', 'https://files.pythonhosted.org'],
+        connectSrc: [
+          "'self'",
+          'https://cdn.jsdelivr.net',
+          'https://extensions.duckdb.org',
+          'https://pypi.org',
+          'https://files.pythonhosted.org',
+          ...externalDatasetConnectSrc,
+        ],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         frameAncestors: ["'self'"],
+        ...(!cookieOptions.secure && { upgradeInsecureRequests: null }),
       },
     },
   }),
@@ -65,12 +81,13 @@ app.use(
   cors({
     origin(origin, callback) {
       if (!origin || corsOrigins.includes(origin)) return callback(null, true);
-      callback(new Error('Origin not allowed'));
+      callback(null, false);
     },
     credentials: true,
   }),
 );
 
+protectProductionApiErrors(app);
 app.use(trustedOriginGuard(corsOrigins));
 registerJsonBodyParsers(app);
 
@@ -103,12 +120,21 @@ const apiLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const writeLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 90,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS',
+});
+
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
     res.set('Cache-Control', 'no-store').json({ ok: true, status: 'ok', db: 'connected', service: 'memolab' });
-  } catch (err: any) {
-    res.status(503).set('Cache-Control', 'no-store').json({ ok: false, db: 'error', error: err.message });
+  } catch (err) {
+    console.error('[server] Database health check failed:', err);
+    res.status(503).set('Cache-Control', 'no-store').json({ ok: false, db: 'error' });
   }
 });
 
@@ -117,24 +143,30 @@ app.use('/api/public/skills', apiLimiter, skillsRoutes);
 app.use('/api/public', apiLimiter, publicRoutes);
 app.use('/api/storage-shares', storageShareRouter);
 
-app.use('/api', apiLimiter, requireAuth);
+app.use('/api', apiLimiter, writeLimiter, requireAuth);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/notes', notesRoutes);
-app.use('/api/storage', storageRoutes);
-app.use('/api/database', databaseRoutes);
+app.use('/api/storage', requireAdmin, storageRoutes);
+app.use('/api/database', requireAdmin, databaseRoutes);
 
 const distDir = resolve(appRoot, 'dist');
 if (existsSync(distDir)) {
+  const sandboxHtml = resolve(distDir, 'notes-sandbox.html');
   app.use(
-    '/notes-sandbox-assets',
+    NOTES_SANDBOX_ASSETS_PREFIX.slice(0, -1),
     express.static(resolve(distDir, 'notes-sandbox-assets'), { maxAge: '7d', immutable: true }),
   );
-  app.use(express.static(distDir, { index: false }));
+  app.use(express.static(distDir, {
+    index: false,
+    setHeaders(res, file) {
+      if (file !== sandboxHtml) return;
+      res.setHeader('Content-Security-Policy', SANDBOX_CSP_HEADER);
+      res.setHeader('Cache-Control', 'no-store');
+    },
+  }));
   app.get('{*splat}', (req, res, next) => {
     if (req.path.startsWith('/api/')) return next();
-    if (req.path === '/notes-sandbox.html' && existsSync(resolve(distDir, 'notes-sandbox.html'))) {
-      return res.sendFile(resolve(distDir, 'notes-sandbox.html'));
-    }
+    if (req.path === NOTES_SANDBOX_PATH) return res.sendStatus(404);
     const indexHtml = resolve(distDir, 'index.html');
     if (existsSync(indexHtml)) return res.sendFile(indexHtml);
     return next();

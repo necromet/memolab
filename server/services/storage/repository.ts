@@ -133,6 +133,23 @@ export async function usage() {
     noteArtifactBytes: Number(r.note_artifact_bytes || 0),
   };
 }
+
+export async function userUsage(userId: string) {
+  const r = await getOne<{ used_bytes: string; reserved_bytes: string }>(
+    `SELECT
+      (SELECT COALESCE(SUM(o.size), 0)::text
+       FROM storage_objects o JOIN storage_files f ON f.id = o.file_id
+       WHERE f.uploaded_by_user_id = $1 AND f.deleted_at IS NULL AND o.state = 'stored') AS used_bytes,
+      (SELECT COALESCE(SUM(u.reservation), 0)::text
+       FROM storage_uploads u JOIN storage_files f ON f.id = u.file_id
+       WHERE f.uploaded_by_user_id = $1 AND u.reservation > 0) AS reserved_bytes`,
+    [userId],
+  );
+  return {
+    usedBytes: Number(r?.used_bytes || 0),
+    reservedBytes: Number(r?.reserved_bytes || 0),
+  };
+}
 export async function files(
   options: {
     folderId?: string | null;
@@ -283,6 +300,23 @@ export async function updateFile(fileId: string, input: any, actor: string) {
 }
 export async function initializeUpload(input: any, actor: string, recordedLocation?: Location) {
   const config = storageConfig();
+  const enforceUserQuota = Boolean(input.enforceUserQuota && input.uploadedByUserId);
+  if (enforceUserQuota) {
+    if (config.userQuotaBytes === 0 || config.userMaxUploadBytes === 0) {
+      throw new StorageError(
+        'storage_member_disabled',
+        'Server file uploads are disabled for member accounts. Use an external HTTPS dataset URL instead.',
+        403,
+      );
+    }
+    if (input.size > config.userMaxUploadBytes) {
+      throw new StorageError(
+        'file_too_large',
+        `File exceeds the ${(config.userMaxUploadBytes / 1024 ** 2).toLocaleString()} MiB member upload limit`,
+        413,
+      );
+    }
+  }
   if (input.size > config.maxUploadBytes)
     throw new StorageError(
       'file_too_large',
@@ -323,6 +357,16 @@ export async function initializeUpload(input: any, actor: string, recordedLocati
       Number(workspace.quota_bytes)
     )
       throw new StorageError('quota', 'Storage quota exceeded', 409);
+    if (enforceUserQuota) {
+      const personal = await userUsage(String(input.uploadedByUserId));
+      if (personal.usedBytes + personal.reservedBytes + input.size > config.userQuotaBytes) {
+        throw new StorageError(
+          'user_quota',
+          `Personal storage quota (${(config.userQuotaBytes / 1024 ** 2).toLocaleString()} MiB) exceeded. Delete unused memo files or link an external HTTPS dataset URL.`,
+          409,
+        );
+      }
+    }
     const active = await getOne(
       "SELECT COUNT(*)::int AS n FROM storage_uploads WHERE state NOT IN('ready','cancelled','expired')",
     );
@@ -333,8 +377,8 @@ export async function initializeUpload(input: any, actor: string, recordedLocati
       objectId = id(),
       name = await uniqueName('file', input.name, input.folderId);
     await query(
-      "INSERT INTO storage_files(id,workspace_id,folder_id,name,original_name,mime,size,state,owner_domain,owner_id) VALUES($1,'default',$2,$3,$4,$5,$6,'storing',$7,$8)",
-      [fileId, input.folderId, name, input.name, mime, input.size, input.ownerDomain || 'storage', input.ownerId || null],
+      "INSERT INTO storage_files(id,workspace_id,folder_id,name,original_name,mime,size,state,owner_domain,owner_id,uploaded_by_user_id) VALUES($1,'default',$2,$3,$4,$5,$6,'storing',$7,$8,$9)",
+      [fileId, input.folderId, name, input.name, mime, input.size, input.ownerDomain || 'storage', input.ownerId || null, input.uploadedByUserId || null],
     );
     await query(
       "INSERT INTO storage_objects(id,workspace_id,file_id,kind,location,object_key,size,state) VALUES($1,'default',$2,'original',$3,$4,$5,'pending')",

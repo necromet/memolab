@@ -125,10 +125,14 @@ async function assertProjectRevision(rootId: string, expectedRevision: number) {
 async function saveOutline(rootId: string, entries: ProjectPageEntry[]) {
   if (entries.length > 250) throw error('A project outline can hold up to 250 pages.', 400);
   validateTree(rootId, entries);
+  const root = await getOne<{ user_id: string | null }>('SELECT user_id FROM notes WHERE id=$1', [rootId]);
+  if (!root) throw error('Project page was removed.', 404);
   const ids = entries.map(page => page.childId);
-  const notes = await getAll(`SELECT n.id, n.portfolio_kind, n.is_published, p.snapshot_json->>'kind' AS published_kind
+  const notes = await getAll(`SELECT n.id, n.user_id, n.portfolio_kind, n.is_published, p.snapshot_json->>'kind' AS published_kind
     FROM notes n LEFT JOIN note_publications p ON p.note_id=n.id WHERE n.id=ANY($1::text[])`, [ids]);
-  if (notes.length !== ids.length) throw error('A page in the outline was removed.');
+  if (notes.length !== ids.length || notes.some(note => note.user_id !== root.user_id)) {
+    throw error('A page in the outline was removed.');
+  }
   if (notes.some(note => note.portfolio_kind === 'project' || note.is_published && note.published_kind === 'project')) {
     throw error('A project cannot be added as a child page.', 400);
   }
@@ -153,10 +157,12 @@ export async function createProjectSubpage(rootId: string, input: z.infer<typeof
   return transaction(async () => {
     await lockProjectPages();
     await assertProjectRevision(rootId, input.expectedRevision);
+    const root = await getOne<{ user_id: string | null }>('SELECT user_id FROM notes WHERE id=$1', [rootId]);
+    if (!root) throw error('Project page was removed.', 404);
     const entries = await getAll<DraftRow>(draftTree, [rootId, 'draft']);
     const id = randomBytes(8).toString('hex');
-    await query(`INSERT INTO notes(id,title,sort_order,portfolio_metadata)
-      SELECT $1,$2,COALESCE(MAX(sort_order),-1)+1,'{"supporting":true}'::jsonb FROM notes WHERE parent_id IS NULL`, [id, input.title]);
+    await query(`INSERT INTO notes(id,title,sort_order,portfolio_metadata,user_id)
+      SELECT $1,$2,COALESCE(MAX(sort_order),-1)+1,'{"supporting":true}'::jsonb,$3 FROM notes WHERE parent_id IS NULL AND user_id IS NOT DISTINCT FROM $3`, [id, input.title, root.user_id]);
     return { childId: id, outline: await saveOutline(rootId, [...entries, { childId: id, parentId: input.parentId, visibility: 'show' }]) };
   });
 }

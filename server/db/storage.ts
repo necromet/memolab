@@ -180,6 +180,13 @@ export async function migrateStorage() {
       `);
       await q('INSERT INTO storage_migrations(version) VALUES(4)');
     }
+    if (!(await q('SELECT version FROM storage_migrations WHERE version=5')).rowCount) {
+      await q(`
+        ALTER TABLE storage_files ADD COLUMN IF NOT EXISTS uploaded_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL;
+        CREATE INDEX IF NOT EXISTS idx_storage_files_uploaded_by ON storage_files(uploaded_by_user_id) WHERE deleted_at IS NULL;
+      `);
+      await q('INSERT INTO storage_migrations(version) VALUES(5)');
+    }
   });
   storageSchemaCache = { key: storageCacheKey(), verifiedAt: Date.now() };
 }

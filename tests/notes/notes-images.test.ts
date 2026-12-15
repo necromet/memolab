@@ -15,6 +15,9 @@ test('note images require Notes access; published images require an accepted ref
   const original = pool.query;
   const document = () => ({ type: 'doc', content: referenced ? [{ type: 'image', attrs: { src: noteImagePath(noteId, imageId), alt: 'Image' } }] : [{ type: 'paragraph' }] });
   pool.query = (async (sql: string, params: any[]) => {
+    if (sql.startsWith('SELECT id FROM notes WHERE id = $1 AND user_id = $2')) {
+      return { rows: params[0] === noteId && params[1] === 'user_1' ? [{ id: noteId }] : [] };
+    }
     if (sql.includes('FROM note_image_assets')) {
       assert.match(sql, /a.note_id=\$1 AND a.id=\$2/);
       return { rows: params[0] === noteId && params[1] === imageId && (!sql.includes('n.is_published=TRUE') || published) ? [{ id: imageId, note_id: noteId, mime_type: 'image/png', image_data: bytes, is_published: published, snapshot_json: { id: noteId, blocks: document() } }] : [] };

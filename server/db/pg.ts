@@ -17,7 +17,7 @@ const local = host.startsWith('/') || ['localhost', '127.0.0.1', '::1'].includes
 if (production && (!host || !database || !user || (!local && !process.env.PG_PASSWORD))) {
   throw new Error('Production PostgreSQL requires explicit PG_HOST, PG_DATABASE, PG_USER, and a password for remote TCP');
 }
-const verifyTls = !host.startsWith('/') && (process.env.PG_SSL === 'true' || (production && !local));
+const verifyTls = !host.startsWith('/') && (process.env.PG_SSL === 'true' || (process.env.PG_SSL !== 'false' && production && !local));
 const caFile = process.env.PG_SSL_CA_FILE?.trim();
 const pool = new pg.Pool({
   host,

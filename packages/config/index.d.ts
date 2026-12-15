@@ -29,7 +29,7 @@ export function safeReturnPath(path: unknown): string | null;
 export function safeLabReturnPath(path: unknown): string | null;
 export function labModeFromPath(pathname?: string | null): 'notes' | 'database' | 'storage' | null;
 export function defaultPublicOrigin(): string;
-export function portfolioEntryUrl(slug: string, origin?: string): string;
+export function portfolioEntryUrl(slug: string, origin?: string, username?: string): string;
 export function portfolioLinkedEntryPath(parentPath: string, childId: string): string;
 export function portfolioEntryPath(entry: PublicPortfolioEntry): string | null;
 export function portfolioSourceFile(slug?: string): Readonly<{ filename: string; url: string }> | null;
@@ -63,6 +63,11 @@ export interface PortfolioMetadata {
   readingFont?: PortfolioReadingFont;
 }
 
+export interface PublicPortfolioAuthor {
+  username: string;
+  displayName: string;
+}
+
 export interface PublicPortfolioEntry extends PortfolioMetadata {
   id: string;
   kind: 'project' | 'article';
@@ -70,6 +75,7 @@ export interface PublicPortfolioEntry extends PortfolioMetadata {
   summary?: string;
   slug?: string;
   canonicalPath?: string;
+  author?: PublicPortfolioAuthor;
   projectKey?: string;
   coverUrl?: string;
   icon?: string;

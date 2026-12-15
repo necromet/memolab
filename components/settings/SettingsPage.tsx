@@ -51,15 +51,43 @@ interface SettingsPageProps {
 }
 
 interface SystemStatus {
-  storage: { enabled: boolean; backend: string; maxUploadBytes: number };
+  storage: { enabled: boolean; backend?: string; maxUploadBytes: number; userQuotaBytes?: number; userMaxUploadBytes?: number };
+  externalDatasets?: { enabled: boolean; allowedHosts: string[] | null; maxBytes: number };
   dataProjects: { enabled: boolean };
   dashboards: { enabled: boolean };
-  auth: { allowRegistration: boolean };
+  auth: { allowRegistration: boolean; oauthProviders?: string[]; oauthSignupAllowed?: boolean };
+}
+
+interface QuotaSummary {
+  role: 'admin' | 'member';
+  notes: { used: number; limit: number | null };
+  images: { usedBytes: number; limitBytes: number | null };
+  storage: { enabled: boolean; usedBytes: number; reservedBytes: number; quotaBytes: number; maxUploadBytes: number };
+}
+
+interface ModeratedPublication {
+  id: string;
+  title: string;
+  slug: string | null;
+  publishedAt: string | null;
+  canonicalPath: string | null;
+  authorUsername: string;
+  authorDisplayName: string;
+}
+
+function formatMiB(bytes: number): string {
+  if (bytes <= 0) return '0 MB';
+  const mb = bytes / (1024 * 1024);
+  return mb < 0.1 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${mb.toFixed(mb >= 10 ? 0 : 1)} MB`;
 }
 
 export default function SettingsPage({ themeSettings }: SettingsPageProps) {
   const { user, changePassword } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [sysStatus, setSysStatus] = useState<SystemStatus | null>(null);
+  const [quota, setQuota] = useState<QuotaSummary | null>(null);
+  const [publications, setPublications] = useState<ModeratedPublication[]>([]);
+  const [moderatingId, setModeratingId] = useState<string | null>(null);
 
   const [connections, setConnections] = useState<DatabaseConnection[]>([]);
   const [dbFormOpen, setDbFormOpen] = useState(false);
@@ -77,21 +105,57 @@ export default function SettingsPage({ themeSettings }: SettingsPageProps) {
 
   const loadAll = useCallback(async () => {
     try {
-      const [statusRes, conns] = await Promise.all([
+      const [statusRes, quotaRes] = await Promise.all([
         fetch('/api/settings/status', { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()),
-        getDbConnections().catch(() => [] as DatabaseConnection[]),
+        fetch('/api/notes/quota', { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.ok ? r.json() : null).catch(() => null),
       ]);
       setSysStatus(statusRes);
-      setConnections(conns);
+      if (quotaRes) setQuota(quotaRes);
 
-      if (statusRes?.dataProjects?.enabled) {
-        const projects = await listDataProjects().catch(() => [] as DataProject[]);
-        setDataProjects(projects);
+      if (isAdmin) {
+        const [conns, pubs] = await Promise.all([
+          getDbConnections().catch(() => [] as DatabaseConnection[]),
+          fetch('/api/settings/admin/publications', { credentials: 'same-origin', cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : { publications: [] }))
+            .then((d) => (Array.isArray(d?.publications) ? d.publications : []))
+            .catch(() => [] as ModeratedPublication[]),
+        ]);
+        setConnections(conns);
+        setPublications(pubs);
+
+        if (statusRes?.dataProjects?.enabled) {
+          const projects = await listDataProjects().catch(() => [] as DataProject[]);
+          setDataProjects(projects);
+        }
       }
     } catch (err: any) {
       toast.error(err?.message || 'Failed to load settings');
     }
-  }, []);
+  }, [isAdmin]);
+
+  const handleModerateAction = async (pub: ModeratedPublication, action: 'unpublish' | 'delete') => {
+    if (action === 'delete' && !window.confirm(`Permanently delete "${pub.title}" by @${pub.authorUsername}?`)) return;
+    setModeratingId(pub.id);
+    try {
+      const url = action === 'unpublish'
+        ? `/api/settings/admin/notes/${encodeURIComponent(pub.id)}/unpublish`
+        : `/api/settings/admin/notes/${encodeURIComponent(pub.id)}`;
+      const res = await fetch(url, {
+        method: action === 'unpublish' ? 'POST' : 'DELETE',
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Could not ${action} memo`);
+      }
+      setPublications((prev) => prev.filter((item) => item.id !== pub.id));
+      toast.success(action === 'unpublish' ? `Unpublished "${pub.title}"` : `Deleted "${pub.title}"`);
+    } catch (err: any) {
+      toast.error(err?.message || `Failed to ${action} memo`);
+    } finally {
+      setModeratingId(null);
+    }
+  };
 
   useEffect(() => {
     void loadAll();
@@ -354,8 +418,53 @@ export default function SettingsPage({ themeSettings }: SettingsPageProps) {
           style={{ '--stagger-delay': '45ms' } as React.CSSProperties}
         />
 
-        {/* External PostgreSQL Connections */}
-        <section className="ui-card-enter card bg-base-100 border border-base-300 shadow-sm" style={{ '--stagger-delay': '85ms' } as React.CSSProperties}>
+        {/* Personal Usage & Quotas */}
+        {quota && (
+          <section className="ui-card-enter card bg-base-100 border border-base-300 shadow-sm" style={{ '--stagger-delay': '65ms' } as React.CSSProperties}>
+            <div className="card-body p-6 space-y-4">
+              <div className="flex items-center gap-2.5">
+                <HardDrive size={17} className="text-primary" aria-hidden="true" />
+                <h2 className="card-title text-base">Account Usage & Quotas</h2>
+              </div>
+              <div className="stats stats-vertical sm:stats-horizontal w-full border border-base-300 bg-base-200/40">
+                <div className="stat p-4">
+                  <div className="stat-title text-xs">Memos</div>
+                  <div className="stat-value text-sm font-semibold mt-1">
+                    {quota.notes.used}{quota.notes.limit ? ` / ${quota.notes.limit}` : ''}
+                  </div>
+                  <div className="stat-desc mt-1">
+                    {quota.notes.limit ? 'Personal memo limit' : 'Unlimited (admin)'}
+                  </div>
+                </div>
+                <div className="stat p-4">
+                  <div className="stat-title text-xs">Uploaded Images</div>
+                  <div className="stat-value text-sm font-semibold mt-1">
+                    {formatMiB(quota.images.usedBytes)}{quota.images.limitBytes !== null ? ` / ${formatMiB(quota.images.limitBytes)}` : ''}
+                  </div>
+                  <div className="stat-desc mt-1">
+                    {quota.images.limitBytes === 0 ? 'Use HTTPS image URLs' : 'Stored memo images'}
+                  </div>
+                </div>
+                <div className="stat p-4">
+                  <div className="stat-title text-xs">Dataset & File Storage</div>
+                  <div className="stat-value text-sm font-semibold mt-1">
+                    {!quota.storage.enabled || quota.storage.quotaBytes === 0
+                      ? 'External URLs'
+                      : `${formatMiB(quota.storage.usedBytes + quota.storage.reservedBytes)} / ${formatMiB(quota.storage.quotaBytes)}`}
+                  </div>
+                  <div className="stat-desc mt-1">
+                    {!quota.storage.enabled || quota.storage.quotaBytes === 0
+                      ? 'Link HTTPS CSV/Parquet URLs for zero server disk usage'
+                      : `Up to ${formatMiB(quota.storage.maxUploadBytes)} per file`}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* External PostgreSQL Connections (Admin only) */}
+        {isAdmin && <section className="ui-card-enter card bg-base-100 border border-base-300 shadow-sm" style={{ '--stagger-delay': '85ms' } as React.CSSProperties}>
           <div className="card-body p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -429,10 +538,10 @@ export default function SettingsPage({ themeSettings }: SettingsPageProps) {
               </div>
             )}
           </div>
-        </section>
+        </section>}
 
-        {/* Storage & Data Projects Status */}
-        <section className="ui-card-enter card bg-base-100 border border-base-300 shadow-sm" style={{ '--stagger-delay': '120ms' } as React.CSSProperties}>
+        {/* Storage & Data Projects Status (Admin only) */}
+        {isAdmin && <section className="ui-card-enter card bg-base-100 border border-base-300 shadow-sm" style={{ '--stagger-delay': '120ms' } as React.CSSProperties}>
           <div className="card-body p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -510,7 +619,68 @@ export default function SettingsPage({ themeSettings }: SettingsPageProps) {
               </div>
             )}
           </div>
-        </section>
+        </section>}
+
+        {/* Admin Published Memos Moderation */}
+        {isAdmin && (
+          <section className="ui-card-enter card bg-base-100 border border-base-300 shadow-sm" style={{ '--stagger-delay': '135ms' } as React.CSSProperties}>
+            <div className="card-body p-6 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <Shield size={17} className="text-primary" aria-hidden="true" />
+                  <h2 className="card-title text-base">Published Memos Moderation</h2>
+                </div>
+                <Badge variant="outline" className="font-mono text-xs">
+                  {publications.length} published
+                </Badge>
+              </div>
+              {publications.length === 0 ? (
+                <p className="text-xs text-base-content/65">No published memos on this instance.</p>
+              ) : (
+                <div className="divide-y divide-base-300 rounded-box border border-base-300 bg-base-200/40 max-h-72 overflow-y-auto">
+                  {publications.map((pub) => (
+                    <div key={pub.id} className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        {pub.canonicalPath ? (
+                          <Link to={pub.canonicalPath} className="font-medium text-base-content link link-hover truncate block">
+                            {pub.title || 'Untitled'}
+                          </Link>
+                        ) : (
+                          <span className="font-medium text-base-content truncate block">{pub.title || 'Untitled'}</span>
+                        )}
+                        <span className="font-mono text-[11px] text-base-content/65">
+                          @{pub.authorUsername}{pub.canonicalPath ? ` · ${pub.canonicalPath}` : ''}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          disabled={moderatingId === pub.id}
+                          onClick={() => void handleModerateAction(pub, 'unpublish')}
+                        >
+                          Unpublish
+                        </Button>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="ghost"
+                          disabled={moderatingId === pub.id}
+                          aria-label={`Delete ${pub.title || 'Untitled'}`}
+                          onClick={() => void handleModerateAction(pub, 'delete')}
+                          className="text-error hover:bg-error/10"
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Account & Security */}
         <section className="ui-card-enter card bg-base-100 border border-base-300 shadow-sm" style={{ '--stagger-delay': '150ms' } as React.CSSProperties}>
@@ -527,6 +697,11 @@ export default function SettingsPage({ themeSettings }: SettingsPageProps) {
               </p>
             )}
 
+            {user?.hasPassword === false ? (
+              <p className="text-xs text-base-content/70">
+                Your account signs in with OAuth (GitHub or Google). Password login is not enabled for this account.
+              </p>
+            ) : (
             <form onSubmit={handleChangePassword} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
               <Fieldset className="gap-1">
                 <label htmlFor="settings-cur-pw" className="label text-xs font-medium text-base-content/75">
@@ -585,6 +760,7 @@ export default function SettingsPage({ themeSettings }: SettingsPageProps) {
                 </Button>
               </div>
             </form>
+            )}
           </div>
         </section>
       </div>

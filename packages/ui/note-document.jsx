@@ -188,6 +188,15 @@ function DatasetCard({ attrs, theme, queryKey }) {
         </div>
       </div>
       <div className="note-cell-toolbar-actions">
+        {sharedDataset && <a
+          href={sharedDataset.url}
+          download={fileName || undefined}
+          target={sharedDataset.external ? '_blank' : undefined}
+          rel={sharedDataset.external ? 'noopener noreferrer' : undefined}
+          className="note-control"
+        >
+          <Download size={13} aria-hidden="true" />Download
+        </a>}
         {sharedDataset && <button type="button" className="note-control" aria-expanded={queryOpen} onClick={() => setQueryOpen(open => !open)}>
           <Database size={13} aria-hidden="true" />Query in SQL
         </button>}

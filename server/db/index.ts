@@ -82,6 +82,35 @@ async function runSqlScript(client: { query: (text: string) => Promise<unknown> 
   }
 }
 
+export async function backfillMultiUserOwnership(): Promise<void> {
+  const adminRes = await pool.query<{ id: string; username: string }>(
+    "SELECT id, username FROM users WHERE role = 'admin' ORDER BY created_at ASC, id ASC LIMIT 1",
+  );
+  const admin = adminRes.rows[0];
+  if (admin) {
+    await pool.query('UPDATE notes SET user_id = $1 WHERE user_id IS NULL', [admin.id]);
+  }
+  await pool.query(`
+    UPDATE portfolio_publication_paths p
+    SET username = u.username
+    FROM notes n
+    JOIN users u ON u.id = n.user_id
+    WHERE p.note_id = n.id AND (p.username = '' OR p.username IS DISTINCT FROM u.username)
+  `);
+  const storageTable = await pool.query<{ name: string | null }>(
+    "SELECT to_regclass('storage_files') AS name",
+  );
+  if (storageTable.rows[0]?.name) {
+    await pool.query(`
+      UPDATE storage_files f
+      SET uploaded_by_user_id = n.user_id
+      FROM notes n
+      WHERE f.owner_domain = 'notes' AND f.owner_id = n.id
+        AND f.uploaded_by_user_id IS NULL AND n.user_id IS NOT NULL
+    `);
+  }
+}
+
 export async function runAllMigrations(): Promise<void> {
   const client = await pool.connect();
   try {
@@ -98,6 +127,8 @@ export async function runAllMigrations(): Promise<void> {
     await migrateStorage();
     console.log('[db] Storage and note artifact schemas ensured');
   }
+
+  await backfillMultiUserOwnership();
 
   if (process.env.DATA_PROJECTS_ENABLED === 'true') {
     const { migrateDataProjects } = await import('./dataProjects');

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileSpreadsheet, HardDrive, RefreshCw, Table2 } from 'lucide-react';
+import { FileSpreadsheet, Globe, HardDrive, RefreshCw, Table2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -10,9 +10,22 @@ import {
   DatasetTransferProgress,
 } from '../shared/DatasetModalPrimitives';
 import StorageFilePicker from '../storage/StorageFilePicker';
-import { isDelimitedStorageMime, isParquetDataset, isStorageAnalysisDataset, PARQUET_STORAGE_MIME, type DatasetStorageSource } from '../../lib/notes/datasetStorage';
+import {
+  DEFAULT_EXTERNAL_DATASET_MAX_BYTES,
+  fetchExternalDatasetFile,
+  inferExternalDatasetFormat,
+  isDelimitedStorageMime,
+  isParquetDataset,
+  isStorageAnalysisDataset,
+  PARQUET_STORAGE_MIME,
+  validateExternalDatasetUrl,
+  type DatasetStorageSource,
+  type ExternalDatasetFormat,
+  type ExternalDatasetSource,
+} from '../../lib/notes/datasetStorage';
 import { sanitizeTableIdentifier } from '../../lib/notes/wasm/noteDag';
 import type { StorageFile } from '../../lib/storage/contracts';
+import { useAuth } from '../../hooks/useAuth';
 import {
   artifactImportFinished, artifactImportsPath, assertStorageAnalysisSize, fetchDatasetOriginal, initializeArtifactImport,
   manageArtifactImport, noteArtifactRequest, pollArtifactImport, transferArtifactFile, waitForArtifactPoll, type ArtifactImport,
@@ -23,11 +36,18 @@ type Attempt = { choice: Choice; key: string; operation?: ArtifactImport };
 
 interface DatasetImportDialogProps {
   noteId: string;
+  localOnly?: boolean;
   title?: string;
   initialFile?: File;
   preferredTableName?: string;
   onClose: () => void;
-  onImport: (file: File, source: DatasetStorageSource | undefined, signal: AbortSignal, tableName?: string) => Promise<void>;
+  onImport: (
+    file: File,
+    source: DatasetStorageSource | undefined,
+    signal: AbortSignal,
+    tableName?: string,
+    externalSource?: ExternalDatasetSource,
+  ) => Promise<void>;
   onAttach: (choice: { file: File } | { sourceFileId: string }) => void;
 }
 
@@ -35,16 +55,39 @@ export type DatasetReplacementRequest = Omit<DatasetImportDialogProps, 'noteId' 
 
 const SUPPORTED_FORMATS = ['CSV', 'TSV', 'Parquet', 'JSON', 'XLSX'];
 
-export function DatasetImportDialog({ noteId, title = 'Import dataset', initialFile, preferredTableName, onClose, onImport, onAttach }: DatasetImportDialogProps) {
+interface ImportCapabilities {
+  storageEnabled: boolean;
+  canBrowseGlobalStorage: boolean;
+  canUploadToServer: boolean;
+  externalEnabled: boolean;
+  externalAllowedHosts: string[] | null;
+  externalMaxBytes: number;
+}
+
+export function DatasetImportDialog({ noteId, localOnly = false, title = 'Import dataset', initialFile, preferredTableName, onClose, onImport, onAttach }: DatasetImportDialogProps) {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const path = artifactImportsPath(noteId);
   const active = useRef<AbortController | null>(null);
   const attempt = useRef<Attempt | null>(null);
+  const [tab, setTab] = useState<'file' | 'url'>('file');
   const [tableNameDraft, setTableNameDraft] = useState(() =>
     preferredTableName ? sanitizeTableIdentifier(preferredTableName, '') : '',
   );
   const tableNameRef = useRef(tableNameDraft);
   tableNameRef.current = tableNameDraft;
+  const [externalUrl, setExternalUrl] = useState('');
+  const [externalFormat, setExternalFormat] = useState<'auto' | ExternalDatasetFormat>('auto');
+  const [caps, setCaps] = useState<ImportCapabilities>(() => ({
+    storageEnabled: !localOnly,
+    canBrowseGlobalStorage: !localOnly && isAdmin,
+    canUploadToServer: !localOnly,
+    externalEnabled: true,
+    externalAllowedHosts: null,
+    externalMaxBytes: DEFAULT_EXTERNAL_DATASET_MAX_BYTES,
+  }));
   const [choice, setChoice] = useState<Choice | null>(null);
+  const [activeFileLabel, setActiveFileLabel] = useState<string | undefined>();
   const [operation, setOperation] = useState<ArtifactImport>();
   const [progress, setProgress] = useState<number>();
   const [status, setStatus] = useState('');
@@ -53,12 +96,35 @@ export function DatasetImportDialog({ noteId, title = 'Import dataset', initialF
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
+  useEffect(() => {
+    if (localOnly) return;
+    let mounted = true;
+    fetch('/api/settings/status', { credentials: 'same-origin', cache: 'no-store' })
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (!mounted || !data) return;
+        const storageEnabled = Boolean(data.storage?.enabled);
+        const memberCanUpload = isAdmin || (Number(data.storage?.userQuotaBytes ?? 1) > 0 && Number(data.storage?.userMaxUploadBytes ?? 1) > 0);
+        setCaps({
+          storageEnabled,
+          canBrowseGlobalStorage: storageEnabled && isAdmin,
+          canUploadToServer: storageEnabled && memberCanUpload,
+          externalEnabled: data.externalDatasets?.enabled !== false,
+          externalAllowedHosts: Array.isArray(data.externalDatasets?.allowedHosts) ? data.externalDatasets.allowedHosts : null,
+          externalMaxBytes: Number(data.externalDatasets?.maxBytes) || DEFAULT_EXTERNAL_DATASET_MAX_BYTES,
+        });
+      })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, [localOnly, isAdmin]);
+
   async function start(next: Choice) {
     if (active.current) return;
     const controller = new AbortController();
     const { signal } = controller;
     active.current = controller;
     setChoice(next);
+    setActiveFileLabel(next.name);
     setOperation(undefined);
     setBusy(true);
     setCanAttach(false);
@@ -67,7 +133,9 @@ export function DatasetImportDialog({ noteId, title = 'Import dataset', initialF
     try {
       let file = local;
       let source: DatasetStorageSource | undefined;
-      if (!(next instanceof File) || isStorageAnalysisDataset(next.name) || isDelimitedStorageMime(next.type)) {
+      const shouldUploadToStorage = !localOnly && caps.canUploadToServer &&
+        (!(next instanceof File) || isStorageAnalysisDataset(next.name) || isDelimitedStorageMime(next.type));
+      if (shouldUploadToStorage) {
         const parquet = next instanceof File ? isParquetDataset(next.name) : next.mime === PARQUET_STORAGE_MIME;
         assertStorageAnalysisSize(next.size, parquet);
         if (local && !isStorageAnalysisDataset(local.name)) throw new Error('Use a .csv, .tsv, .parquet, or .pq filename to save the dataset to Storage.');
@@ -126,10 +194,50 @@ export function DatasetImportDialog({ noteId, title = 'Import dataset', initialF
     } catch (failure: any) {
       if (!signal.aborted) {
         setError(failure.message || 'Could not import the dataset.');
-        if (failure.code === 'analysis_size') {
+        if (!localOnly && caps.canUploadToServer && failure.code === 'analysis_size') {
           const limits = await noteArtifactRequest<{ maxUploadBytes: number }>(path, { signal }).catch(() => undefined);
           if (!signal.aborted) setCanAttach(Boolean(limits && next.size <= limits.maxUploadBytes));
         }
+      }
+    } finally {
+      active.current = null;
+      if (!signal.aborted) {
+        setBusy(false);
+        setStatus('');
+        setProgress(undefined);
+      }
+    }
+  }
+
+  async function startExternalUrl() {
+    if (active.current) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    active.current = controller;
+    setChoice(null);
+    setOperation(undefined);
+    setBusy(true);
+    setCanAttach(false);
+    setError('');
+    try {
+      const validated = validateExternalDatasetUrl(externalUrl, {
+        format: externalFormat === 'auto' ? undefined : externalFormat,
+        allowedHosts: caps.externalAllowedHosts,
+      });
+      setActiveFileLabel(validated.url);
+      setStatus('Downloading external dataset into browser…');
+      const file = await fetchExternalDatasetFile(validated, caps.externalMaxBytes, signal, setProgress);
+      signal.throwIfAborted();
+      setProgress(undefined);
+      setStatus('Loading the dataset into DuckDB…');
+      const requestedTable = tableNameRef.current.trim()
+        ? sanitizeTableIdentifier(tableNameRef.current, '')
+        : undefined;
+      await onImport(file, undefined, signal, requestedTable || undefined, validated);
+      onClose();
+    } catch (failure: any) {
+      if (!signal.aborted) {
+        setError(failure.message || 'Could not load the external dataset URL.');
       }
     } finally {
       active.current = null;
@@ -158,10 +266,11 @@ export function DatasetImportDialog({ noteId, title = 'Import dataset', initialF
     onClose();
   }
 
+  const detectedFormat = externalUrl.trim() ? inferExternalDatasetFormat(externalUrl.trim()) : null;
   const sanitizedPreview = tableNameDraft.trim() ? sanitizeTableIdentifier(tableNameDraft, '') : '';
   const activeStageLabel =
     progress !== undefined
-      ? `Uploading ${progress}%`
+      ? `${tab === 'url' ? 'Downloading' : 'Uploading'} ${progress}%`
       : operation && !artifactImportFinished(operation) && operation.state !== 'uploading'
         ? operation.stage
         : status || 'Importing dataset…';
@@ -175,13 +284,44 @@ export function DatasetImportDialog({ noteId, title = 'Import dataset', initialF
             <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-base-content/70 leading-relaxed">
-            {preferredTableName
-              ? `CSV, TSV, and Parquet originals save privately to Storage. Registers as DuckDB table "${sanitizeTableIdentifier(preferredTableName)}".`
-              : 'CSV, TSV, and Parquet originals save privately to Storage. CSV and TSV analysis supports up to 32 MiB. JSON and Excel stay in this browser.'}
+            {localOnly
+              ? 'Import a local file or public HTTPS dataset URL into DuckDB in this browser.'
+              : preferredTableName
+                ? `Registers as DuckDB table "${sanitizeTableIdentifier(preferredTableName)}".`
+                : caps.canUploadToServer
+                  ? 'Upload CSV, TSV, or Parquet privately to Storage, or link a public HTTPS URL (zero server storage).'
+                  : 'Link a public HTTPS CSV/TSV/Parquet URL so readers can run it in DuckDB-WASM (zero server storage), or import a local file into this browser only.'}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
+          {caps.externalEnabled && (
+            <div className="join w-full" role="tablist" aria-label="Dataset source">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'file'}
+                disabled={busy}
+                onClick={() => { setTab('file'); setError(''); }}
+                className={`btn btn-sm join-item flex-1 gap-1.5 text-xs ${tab === 'file' ? 'btn-primary' : 'btn-outline border-base-300'}`}
+              >
+                <Upload size={13} aria-hidden="true" />
+                <span>Local file</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'url'}
+                disabled={busy}
+                onClick={() => { setTab('url'); setError(''); }}
+                className={`btn btn-sm join-item flex-1 gap-1.5 text-xs ${tab === 'url' ? 'btn-primary' : 'btn-outline border-base-300'}`}
+              >
+                <Globe size={13} aria-hidden="true" />
+                <span>From HTTPS URL</span>
+              </button>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="notes-dataset-table-name" className="text-xs font-medium text-base-content/80">
@@ -208,10 +348,59 @@ export function DatasetImportDialog({ noteId, title = 'Import dataset', initialF
 
           {busy ? (
             <DatasetTransferProgress
-              filename={choice?.name}
+              filename={activeFileLabel}
               stageLabel={activeStageLabel}
               progress={progress ?? null}
             />
+          ) : tab === 'url' ? (
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="notes-dataset-external-url" className="text-xs font-medium text-base-content/80">
+                  Public HTTPS CSV, TSV, or Parquet URL
+                </Label>
+                <Input
+                  id="notes-dataset-external-url"
+                  type="url"
+                  placeholder="https://raw.githubusercontent.com/user/repo/main/data.csv"
+                  value={externalUrl}
+                  disabled={busy}
+                  onChange={event => setExternalUrl(event.currentTarget.value)}
+                  className="input-sm font-mono text-xs"
+                />
+                <p className="text-[11px] text-base-content/65 leading-relaxed">
+                  Loaded directly in the browser via DuckDB-WASM (up to {(caps.externalMaxBytes / (1024 * 1024)).toFixed(0)} MiB).
+                  The host must serve CORS headers (e.g. GitHub Raw, Hugging Face, jsDelivr, or public Cloudflare R2).
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="notes-dataset-external-format" className="text-xs text-base-content/75">
+                    Format
+                  </Label>
+                  <select
+                    id="notes-dataset-external-format"
+                    className="select select-xs select-bordered bg-base-100"
+                    value={externalFormat}
+                    onChange={event => setExternalFormat(event.currentTarget.value as 'auto' | ExternalDatasetFormat)}
+                  >
+                    <option value="auto">Auto{detectedFormat ? ` (${detectedFormat.toUpperCase()})` : ''}</option>
+                    <option value="csv">CSV</option>
+                    <option value="tsv">TSV</option>
+                    <option value="parquet">Parquet</option>
+                  </select>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!externalUrl.trim()}
+                  onClick={() => void startExternalUrl()}
+                  className="gap-1.5"
+                >
+                  <Globe size={13} aria-hidden="true" />
+                  Load URL into DuckDB
+                </Button>
+              </div>
+            </div>
           ) : (
             <>
               <DatasetDropzone
@@ -219,13 +408,15 @@ export function DatasetImportDialog({ noteId, title = 'Import dataset', initialF
                 inputLabel="Local file"
                 accept=".csv,.tsv,.parquet,.pq,.json,.jsonl,.ndjson,.xlsx,.xls"
                 title="Click to choose or drop a dataset file"
-                subtitle="Starts importing right away using the SQL table name above"
+                subtitle={caps.canUploadToServer
+                  ? 'Starts importing right away using the SQL table name above'
+                  : 'Loads locally in your browser (use "From HTTPS URL" to share raw datasets publicly)'}
                 formats={SUPPORTED_FORMATS}
                 disabled={busy}
                 onFile={(file) => void start(file)}
               />
 
-              <div className="divider text-[11px] font-medium uppercase tracking-wider text-base-content/65 my-1">
+              {caps.canBrowseGlobalStorage && <><div className="divider text-[11px] font-medium uppercase tracking-wider text-base-content/65 my-1">
                 or
               </div>
 
@@ -238,7 +429,7 @@ export function DatasetImportDialog({ noteId, title = 'Import dataset', initialF
               >
                 <HardDrive size={15} className="text-base-content/70" aria-hidden="true" />
                 Choose from Storage
-              </Button>
+              </Button></>}
             </>
           )}
 
@@ -246,7 +437,7 @@ export function DatasetImportDialog({ noteId, title = 'Import dataset', initialF
             <DatasetAlertBanner
               tone="danger"
               title="Import failed"
-              actions={choice && (canAttach || !busy) ? (
+              actions={tab === 'file' && choice && (canAttach || !busy) ? (
                 <>
                   {!canAttach && (
                     <Button type="button" size="xs" variant="outline" disabled={busy} onClick={() => void start(choice)} className="gap-1.5">
@@ -273,9 +464,9 @@ export function DatasetImportDialog({ noteId, title = 'Import dataset', initialF
         </DialogFooter>
       </DialogContent>
     </Dialog>
-    <StorageFilePicker open={pickerOpen} onClose={() => setPickerOpen(false)} title="Choose a CSV, TSV, or Parquet file from Storage"
+    {caps.canBrowseGlobalStorage && <StorageFilePicker open={pickerOpen} onClose={() => setPickerOpen(false)} title="Choose a CSV, TSV, or Parquet file from Storage"
       filter={file => (file.ownerDomain ?? 'storage') === 'storage' && (isDelimitedStorageMime(file.mime) || file.mime === PARQUET_STORAGE_MIME)}
       description="A private copy is saved to this memo for analysis."
-      onSelect={file => { void start(file); }} />
+      onSelect={file => { void start(file); }} />}
   </>;
 }

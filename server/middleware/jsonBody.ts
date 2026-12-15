@@ -7,6 +7,23 @@ export function registerJsonBodyParsers(app: Application): void {
   app.use(express.json({ inflate: false, limit: '1mb' }));
 }
 
+export function protectProductionApiErrors(app: Application): void {
+  if (process.env.NODE_ENV !== 'production') return;
+  app.use('/api', (req, res, next) => {
+    const json = res.json.bind(res);
+    res.json = body => {
+      if (res.statusCode < 500 || typeof body?.error !== 'string') return json(body);
+      console.error(`[server] ${req.method} ${redactUrlPath(req.originalUrl)} -> ${res.statusCode}:`, sanitizeLogString(body.error, 240));
+      return json({
+        error: 'Internal server error',
+        ...(typeof body.code === 'string' && /^[a-z0-9_]+$/.test(body.code) && { code: body.code }),
+        ...(typeof body.retryable === 'boolean' && { retryable: body.retryable }),
+      });
+    };
+    next();
+  });
+}
+
 const SAFE_ERROR_TYPES = new Set(['entity.parse.failed', 'entity.too.large', 'encoding.unsupported', 'request.aborted']);
 
 export function createRequestErrorHandler(

@@ -1,0 +1,43 @@
+.artwork {
+  --primary-color: var(--color-primary);
+  --primary-foreground: var(--color-primary-content);
+  --bg-primary: var(--color-base-100);
+  --bg-secondary: var(--color-base-200);
+  position: relative;
+  width: 100%;
+  max-width: 36rem;
+  isolation: isolate;
+  margin-inline: auto;
+}
+
+.artwork::before {
+  content: '';
+  position: absolute;
+  inset: -8% -5%;
+  z-index: -1;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--color-primary) 26%, transparent) 1px, transparent 1.2px) center / 21px 21px,
+    radial-gradient(ellipse, color-mix(in srgb, var(--color-primary) 9%, transparent), transparent 70%);
+  mask-image: radial-gradient(ellipse closest-side, #000 50%, transparent);
+}
+
+.headline {
+  font-size: clamp(2.75rem, 5vw, 4.25rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.05em;
+  word-spacing: .045em;
+}
+
+.headline em {
+  position: relative;
+  white-space: nowrap;
+  font: italic 1.09em/1 Georgia, 'Times New Roman', serif;
+  letter-spacing: -.055em;
+  color: var(--color-primary);
+}
+
+@media (max-width: 55.99rem) {
+  .headline { font-size: clamp(2rem, 9.8vw, 3.7rem); }
+  .artwork { max-width: 26rem; }
+}

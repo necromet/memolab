@@ -2,7 +2,15 @@ import { revealNoteTarget } from '@memolab/ui/note-tabs';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Editor } from '@tiptap/react';
 import { buildNoteSqlFilterParams, useNoteBiContext } from '@memolab/ui/note-bi-context';
-import { datasetSourceCacheVersion, isDatasetStorageSource, type DatasetStorageSource } from '../../../lib/notes/datasetStorage';
+import {
+  datasetSourceCacheVersion,
+  externalDatasetCacheVersion,
+  fetchExternalDatasetFile,
+  isDatasetStorageSource,
+  isExternalDatasetSource,
+  type DatasetStorageSource,
+  type ExternalDatasetSource,
+} from '../../../lib/notes/datasetStorage';
 import { fetchDatasetOriginal } from '../../../services/noteArtifactImports';
 import {
   buildNoteDependencyGraph,
@@ -98,9 +106,20 @@ interface DatasetIdentity {
   tableName: string;
   sourceVersion?: string;
   storageSource?: DatasetStorageSource;
+  externalSource?: ExternalDatasetSource;
 }
-type DatasetIngestOptions = { storageSource?: DatasetStorageSource; signal?: AbortSignal; tableName?: string };
-type VersionedDataset = DatasetMetadata & { sourceVersion: string; storageSource: DatasetStorageSource | null };
+type DatasetIngestOptions = {
+  storageSource?: DatasetStorageSource;
+  externalSource?: ExternalDatasetSource;
+  signal?: AbortSignal;
+  tableName?: string;
+};
+type VersionedDataset = DatasetMetadata & {
+  sourceVersion: string;
+  storageSource: DatasetStorageSource | null;
+  externalSource: ExternalDatasetSource | null;
+  shareExternalSource?: boolean;
+};
 type ApplyDataset = (metadata: VersionedDataset) => boolean;
 
 interface DatasetRef extends DatasetIdentity {
@@ -111,8 +130,8 @@ interface DatasetRef extends DatasetIdentity {
   rowCount: number;
 }
 
-const datasetIdentityKey = ({ datasetId, tableName, sourceVersion, storageSource }: DatasetIdentity) =>
-  JSON.stringify([datasetId, tableName, sourceVersion, storageSource?.artifactId, storageSource?.versionId]);
+const datasetIdentityKey = ({ datasetId, tableName, sourceVersion, storageSource, externalSource }: DatasetIdentity) =>
+  JSON.stringify([datasetId, tableName, sourceVersion, storageSource?.artifactId, storageSource?.versionId, externalSource?.url]);
 
 function chartDatasetKeys(dag: NoteDependencyGraph, datasets: Map<string, string>, blockId: string) {
   const keys = new Set<string>();
@@ -154,6 +173,7 @@ function extractDatasetRefs(doc: any): DatasetRef[] {
         tableName: String(node.attrs.tableName),
         sourceVersion: typeof node.attrs.sourceVersion === 'string' ? node.attrs.sourceVersion : undefined,
         storageSource: isDatasetStorageSource(node.attrs.storageSource) ? node.attrs.storageSource : undefined,
+        externalSource: isExternalDatasetSource(node.attrs.externalSource) ? node.attrs.externalSource : undefined,
         blockId: String(node.attrs.blockId || ''),
         fileName: String(node.attrs.fileName || 'dataset.csv'),
         byteSize: Number(node.attrs.byteSize || 0),
@@ -346,8 +366,10 @@ export const NoteRuntimeProvider: React.FC<{
       let bytes: Uint8Array | undefined = cached?.bytes;
       let durable = Boolean(cached && cached.storage !== 'memory');
       assertCurrent();
-      if (!bytes && ref.storageSource) {
-        const version = datasetSourceCacheVersion(ref.storageSource);
+      if (!bytes && (ref.storageSource || ref.externalSource)) {
+        const version = ref.storageSource
+          ? datasetSourceCacheVersion(ref.storageSource)
+          : externalDatasetCacheVersion(ref.externalSource!);
         const controller = new AbortController();
         const abortStaleRead = () => { if (!isCurrent()) controller.abort(); };
         const abortRead = () => controller.abort();
@@ -356,8 +378,13 @@ export const NoteRuntimeProvider: React.FC<{
         try {
           const cachedSource = await loadLocalDatasetSource(noteId, ref.datasetId, version);
           assertCurrent();
-          const file = cachedSource?.file.size === ref.byteSize ? cachedSource.file
-            : await fetchDatasetOriginal(noteId, ref.storageSource, ref.fileName, ref.byteSize, controller.signal);
+          const file = ref.storageSource
+            ? (cachedSource?.file.size === ref.byteSize
+                ? cachedSource.file
+                : await fetchDatasetOriginal(noteId, ref.storageSource, ref.fileName, ref.byteSize, controller.signal))
+            : (cachedSource?.file
+                ? cachedSource.file
+                : await fetchExternalDatasetFile(ref.externalSource!, undefined, controller.signal));
           assertCurrent();
           const normalized = await normalizeDatasetFileForIngest(file);
           assertCurrent();
@@ -456,7 +483,7 @@ export const NoteRuntimeProvider: React.FC<{
     void (async () => {
       const missing = new Set<string>();
       for (const ref of datasetRefs) {
-        if (ref.storageSource) continue;
+        if (ref.storageSource || ref.externalSource) continue;
         if (!await hasLocalDatasetBytes(noteId, ref.datasetId, ref.sourceVersion)) missing.add(ref.datasetId);
       }
       if (!cancelled) setMissingLocalDatasets(missing);
@@ -465,18 +492,26 @@ export const NoteRuntimeProvider: React.FC<{
   }, [datasetRefs, noteId]);
 
   const commitDataset = useCallback(async (current: NoteKernelSession, tableName: string, file: File, apply: ApplyDataset, previous?: DatasetIdentity, options?: DatasetIngestOptions) => {
-    const { storageSource = null, signal } = options ?? {};
+    const { storageSource = null, externalSource = null, signal } = options ?? {};
     signal?.throwIfAborted();
     const sourceVersion = createDatasetSourceVersion();
     const normalized = await normalizeDatasetFileForIngest(file);
     signal?.throwIfAborted();
     const { metadata, parquetBytes } = await current.runtime.ingestDataset({ tableName, ...normalized, stageOnly: true });
-    const next = { ...metadata, datasetId: previous?.datasetId ?? metadata.datasetId, sourceVersion, storageSource, byteSize: file.size };
+    const next: VersionedDataset = {
+      ...metadata,
+      datasetId: previous?.datasetId ?? metadata.datasetId,
+      sourceVersion,
+      storageSource,
+      externalSource,
+      shareExternalSource: externalSource ? true : undefined,
+      byteSize: file.size,
+    };
     try {
       signal?.throwIfAborted();
       const [storage] = await Promise.all([
         saveLocalDatasetBytes(noteId, next.datasetId, parquetBytes, sourceVersion),
-        storageSource ? undefined : saveLocalDatasetSource(noteId, next.datasetId, sourceVersion, file),
+        storageSource || externalSource ? undefined : saveLocalDatasetSource(noteId, next.datasetId, sourceVersion, file),
       ]);
       if (!storageSource && previous && storage === 'memory') {
         const prior = await loadLocalDatasetBytes(noteId, previous.datasetId, previous.sourceVersion);

@@ -2,18 +2,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import type { Plugin } from 'vite';
+import { NOTES_SANDBOX_ASSETS_PREFIX, NOTES_SANDBOX_PATH, SANDBOX_CSP, SANDBOX_CSP_HEADER } from './sandboxPolicy';
 
 const require = createRequire(import.meta.url);
-
-export const NOTES_SANDBOX_PATH = '/notes-sandbox.html';
-export const NOTES_SANDBOX_ASSETS_PREFIX = '/notes-sandbox-assets/';
-
-export const SANDBOX_CSP = [
-  "default-src 'none'",
-  "script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:",
-  "worker-src blob:",
-  "connect-src blob: https://cdn.jsdelivr.net https://extensions.duckdb.org https://pypi.org https://files.pythonhosted.org",
-].join('; ');
 
 function getRawAssetMap(): Map<string, { filePath: string; mime: string }> {
   const duckDist = path.dirname(require.resolve('@duckdb/duckdb-wasm/dist/duckdb-eh.wasm'));
@@ -92,6 +83,7 @@ export function notesSandboxPlugin(wasmDir = path.resolve(__dirname)): Plugin {
           res.statusCode = 200;
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
           res.setHeader('Cache-Control', 'no-store');
+          res.setHeader('Content-Security-Policy', SANDBOX_CSP_HEADER);
           res.end(html);
         } catch (err) {
           next(err);

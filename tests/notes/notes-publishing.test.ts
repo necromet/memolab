@@ -6,10 +6,10 @@ import publicRoutes from '../../server/routes/public.js';
 import { pool } from '../../server/db/pg.js';
 import { saveNote } from '../../services/apiDatabaseAdapter.js';
 
-test('published notes appear in the public list and article API, while drafts and unpublished notes stay private', async () => {
+test('shared notes are accessible by direct link while drafts, unpublished notes, and directory listings stay unavailable', async () => {
   const blocks = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Public article body' }] }] };
   const row: Record<string, any> = {
-    id: 'publishing-note', title: 'Publishing note', icon: 'FileText', sort_order: 0,
+    id: 'publishing-note', user_id: 'user_1', title: 'Publishing note', icon: 'FileText', sort_order: 0,
     blocks_json: JSON.stringify(blocks), is_published: false, slug: null, summary: null,
     published_at: null, updated_at: '2026-10-13T00:00:00Z',
   };
@@ -20,6 +20,12 @@ test('published notes appear in the public list and article API, while drafts an
   const originalQuery = pool.query;
   const originalFetch = globalThis.fetch;
   const query = async (sql: string, params: any[] = []) => {
+    if (sql.startsWith('SELECT username, display_name FROM users')) {
+      return { rows: [{ username: 'alice', display_name: 'Alice' }], rowCount: 1 };
+    }
+    if (sql.startsWith('SELECT id FROM notes WHERE id = $1 AND user_id = $2')) {
+      return params[0] === row.id && params[1] === 'user_1' ? { rows: [{ id: row.id }], rowCount: 1 } : { rows: [], rowCount: 0 };
+    }
     if (sql.startsWith('UPDATE notes SET title')) {
       Object.assign(row, {
         title: params[0], icon: params[1], cover_url: params[2], parent_id: params[3], sort_order: params[4],
@@ -32,13 +38,14 @@ test('published notes appear in the public list and article API, while drafts an
     if (sql.includes('FOR UPDATE')) return { rows: [{ ...row, matches: true }], rowCount: 1 };
     if (sql.startsWith('UPDATE notes SET is_published=TRUE')) { row.is_published = true; row.published_at = params[1]; return { rows: [], rowCount: 1 }; }
     if (sql.startsWith('INSERT INTO note_publications')) {
-      publication = { note_id: row.id, snapshot_json: JSON.parse(params[1]), source_fingerprint: params[2], published_at: publication?.published_at || new Date().toISOString(), updated_at: new Date().toISOString() }; return { rows: [publication], rowCount: 1 };
+      publication = { note_id: row.id, snapshot_json: JSON.parse(params[1]), source_fingerprint: params[2], published_at: publication?.published_at || new Date().toISOString(), updated_at: new Date().toISOString(), author_username: 'alice', author_display_name: 'Alice' }; return { rows: [publication], rowCount: 1 };
     }
-    if (sql.startsWith('INSERT INTO portfolio_publication_paths')) { paths.set(params[0], params[1]); return { rows: [], rowCount: 1 }; }
+    if (sql.startsWith('INSERT INTO portfolio_publication_paths')) { paths.set(String(params[1]).toLowerCase(), params[2]); return { rows: [], rowCount: 1 }; }
     if (sql.includes('FROM portfolio_publication_paths') || sql.startsWith('SELECT id FROM notes')) return { rows: [], rowCount: 0 };
     if (sql.includes('FROM note_publications')) {
-      assert.match(sql, /n.is_published=TRUE/);
-      return { rows: publication && row.is_published && (!params.length || paths.has(params[0]) || params[0] === row.id) ? [publication] : [], rowCount: 1 };
+      assert.match(sql, /n\.is_published\s*=\s*TRUE/);
+      const lookup = params[0] ? String(params[0]).toLowerCase() : '';
+      return { rows: publication && row.is_published && (!params.length || paths.has(lookup) || params[0] === row.id) ? [publication] : [], rowCount: 1 };
     }
     if (sql.includes('FROM notes')) return { rows: [{ ...row, published_fingerprint: publication?.source_fingerprint, published_slug: publication?.snapshot_json.slug }], rowCount: 1 };
     return { rows: [], rowCount: 0 };
@@ -47,6 +54,7 @@ test('published notes appear in the public list and article API, while drafts an
   pool.query = query as any;
   const app = express();
   app.use(express.json());
+  app.use((req: any, _res, next) => { req.session = { userId: 'user_1', username: 'alice', role: 'admin' }; next(); });
   app.use('/api/notes', notesRoutes);
   app.use('/api/public', publicRoutes);
   const server = app.listen(0, '127.0.0.1');
@@ -56,9 +64,12 @@ test('published notes appear in the public list and article API, while drafts an
     assert.ok(address && typeof address !== 'string');
     const base = `http://127.0.0.1:${address.port}`;
     globalThis.fetch = ((input, init) => originalFetch(typeof input === 'string' && input.startsWith('/api/') ? `${base}${input}` : input, init)) as typeof fetch;
-    const list = async () => (await (await fetch(`${base}/api/public/notes`)).json()).notes;
     const article = (slug: string) => fetch(`${base}/api/public/notes/${slug}`);
-    assert.deepEqual(await list(), []);
+    assert.equal((await fetch(`${base}/api/public/notes`)).status, 404);
+    assert.equal((await fetch(`${base}/api/public/pages`)).status, 404);
+    assert.equal((await fetch(`${base}/api/public/portfolio`)).status, 404);
+    assert.equal((await fetch(`${base}/api/public/projects`)).status, 404);
+    assert.equal((await fetch(`${base}/api/public/users/alice/notes`)).status, 404);
     assert.equal((await article(row.id)).status, 404);
 
     const saved = await saveNote(row.id, { isPublished: true, slug: 'public-analysis', summary: 'Public summary' });
@@ -66,27 +77,25 @@ test('published notes appear in the public list and article API, while drafts an
     assert.equal(saved.slug, 'public-analysis');
     assert.equal(saved.summary, 'Public summary');
     assert.ok(saved.publishedAt);
-    const published = await list();
-    assert.equal(published.length, 1);
-    assert.equal(published[0].id, row.id);
-    assert.equal(published[0].slug, 'public-analysis');
-    assert.equal(published[0].summary, 'Public summary');
-    assert.equal('blocks' in published[0], false);
-    assert.deepEqual((await (await article('public-analysis')).json()).note.blocks, blocks);
+    assert.equal((await fetch(`${base}/api/public/notes`)).status, 404);
+    assert.equal((await fetch(`${base}/api/public/users/alice/notes`)).status, 404);
+    const sharedNote = (await (await article('public-analysis')).json()).note;
+    assert.equal(sharedNote.id, row.id);
+    assert.equal(sharedNote.slug, 'public-analysis');
+    assert.equal(sharedNote.summary, 'Public summary');
+    assert.deepEqual(sharedNote.blocks, blocks);
     assert.equal((await article(row.id)).status, 200);
     assert.equal((await article(draft.id)).status, 404);
 
     const firstPublishedAt = saved.publishedAt;
     await saveNote(row.id, { title: 'Edited title' });
-    assert.equal((await list())[0].title, 'Publishing note', 'draft edits must not change a published snapshot');
+    assert.equal((await (await article('public-analysis')).json()).note.title, 'Publishing note', 'draft edits must not change a shared snapshot');
     assert.equal((await saveNote(row.id, { isPublished: true })).hasUnpublishedChanges, false);
-    assert.equal((await list())[0].title, 'Edited title');
+    assert.equal((await (await article('public-analysis')).json()).note.title, 'Edited title');
     assert.equal((await (await article('public-analysis')).json()).note.publishedAt, firstPublishedAt);
     const supporting = { supporting: true, languages: ['Python'], technologies: ['Flask'], githubLink: 'https://github.com/necromet/ai-receipt-agent' };
     await saveNote(row.id, { isPublished: true, portfolioMetadata: supporting });
-    assert.deepEqual(await list(), []);
-    const portfolio = await (await fetch(`${base}/api/public/portfolio`)).json();
-    assert.equal(portfolio.entries.some((entry: any) => entry.id === row.id), false);
+    assert.equal((await fetch(`${base}/api/public/portfolio`)).status, 404);
     const direct = await (await fetch(`${base}/api/public/portfolio/public-analysis`)).json();
     for (const [field, value] of Object.entries(supporting)) assert.deepEqual(direct.entry[field], value);
     const tabbed = { type: 'doc', content: [{ type: 'noteTabs', attrs: { blockId: 'report-tabs' }, content: [
@@ -122,7 +131,6 @@ test('published notes appear in the public list and article API, while drafts an
     assert.equal(unpublished.isPublished, false);
     assert.equal(unpublished.publishedAt, null);
     assert.equal(unpublished.summary, null);
-    assert.deepEqual(await list(), []);
     assert.equal((await article('public-analysis')).status, 404);
     assert.equal((await article(row.id)).status, 404);
   } finally {

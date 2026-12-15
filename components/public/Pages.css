@@ -414,8 +414,8 @@
     --outline-width: clamp(180px, 16vw, 224px);
     --reader-width: calc(var(--note-canvas-max, 72rem) + 2 * var(--note-canvas-gutter, 1.5rem));
     --reader-group-width: calc(var(--reader-width) + var(--outline-width) + 24px);
-    --article-rail-top: 100px;
-    --outline-top: calc(var(--article-rail-top) + 44px);
+    --article-rail-top: 96px;
+    --outline-top: var(--article-rail-top);
     width: calc(100% - var(--outline-width) - 72px);
     margin-left: max(
       calc(var(--outline-width) + 48px),

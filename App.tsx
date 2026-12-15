@@ -18,12 +18,13 @@ import {
 import { Button } from './components/ui/button';
 
 const HomePage = lazy(() => import('./components/public/HomePage'));
+const DemoEditorPage = lazy(() => import('./components/public/DemoEditorPage'));
 const FeaturesPage = lazy(() => import('./components/public/FeaturesPage'));
 const AboutPage = lazy(() => import('./components/public/AboutPage'));
 const DocsPage = lazy(() => import('./components/public/DocsPage'));
+const FeatureDocsPage = lazy(() => import('./components/public/FeatureDocsPage'));
 const LoginPage = lazy(() => import('./components/auth/LoginPage'));
 const SettingsPage = lazy(() => import('./components/settings/SettingsPage'));
-const PublicIndexPage = lazy(() => import('./components/public/PublicIndexPage'));
 const PublicReaderPage = lazy(() => import('./components/public/PublicReaderPage'));
 const StoragePanel = lazy(() => import('./components/storage/StoragePanel'));
 const StorageSharePage = lazy(() => import('./components/storage/StorageSharePage'));
@@ -37,6 +38,14 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
     return <Navigate to={`/login?returnTo=${encodeURIComponent(target)}`} replace />;
   }
   return <React.Fragment key={user?.id}>{children}</React.Fragment>;
+}
+
+function RequireAdmin({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  if (user?.role !== 'admin') {
+    return <Navigate to="/notes" replace />;
+  }
+  return <>{children}</>;
 }
 
 function StorageUploadsAuthSync({ authenticated }: { authenticated: boolean }) {
@@ -200,9 +209,11 @@ function WorkspaceShell({
                 <Route
                   path="/storage/*"
                   element={
-                    <Suspense fallback={<AppLoadingScreen />}>
-                      <StoragePanel onSidebarControls={setStorageSidebarContent} />
-                    </Suspense>
+                    <RequireAdmin>
+                      <Suspense fallback={<AppLoadingScreen />}>
+                        <StoragePanel onSidebarControls={setStorageSidebarContent} />
+                      </Suspense>
+                    </RequireAdmin>
                   }
                 />
                 <Route path="/" element={<Navigate to="/notes" replace />} />
@@ -247,10 +258,15 @@ export default function App() {
         <Route path="/features" element={<FeaturesPage themeSettings={themeSettings} />} />
         <Route path="/about" element={<AboutPage themeSettings={themeSettings} />} />
         <Route path="/docs" element={<DocsPage themeSettings={themeSettings} />} />
-        <Route path="/login" element={<LoginPage themeSettings={themeSettings} />} />
-        <Route path="/p" element={<PublicIndexPage themeSettings={themeSettings} />} />
-        <Route path="/p/:slug" element={<PublicReaderPage theme={themeSettings.theme} />} />
-        <Route path="/p/:slug/linked/:linkedId" element={<PublicReaderPage theme={themeSettings.theme} />} />
+        <Route path="/docs/guide" element={<FeatureDocsPage themeSettings={themeSettings} />} />
+        <Route path="/login" element={<LoginPage key="login" themeSettings={themeSettings} />} />
+        <Route path="/register" element={<LoginPage key="register" mode="register" themeSettings={themeSettings} />} />
+        <Route path="/demo" element={<DemoEditorPage themeSettings={themeSettings} />} />
+        <Route path="/p" element={<Navigate to="/" replace />} />
+        <Route path="/p/:username/:slug/linked/:linkedId" element={<PublicReaderPage themeSettings={themeSettings} />} />
+        <Route path="/p/:username/:slug" element={<PublicReaderPage themeSettings={themeSettings} />} />
+        <Route path="/p/:slug/linked/:linkedId" element={<PublicReaderPage themeSettings={themeSettings} />} />
+        <Route path="/p/:slug" element={<PublicReaderPage themeSettings={themeSettings} />} />
         <Route path="/storage-share/:token" element={<StorageSharePage />} />
         <Route
           path="/*"

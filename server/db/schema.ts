@@ -3,12 +3,24 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   username TEXT NOT NULL,
   display_name TEXT NOT NULL DEFAULT '',
-  password_hash TEXT NOT NULL,
+  password_hash TEXT,
   role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_lower ON users (LOWER(username));
+
+CREATE TABLE IF NOT EXISTS user_oauth_identities (
+  provider TEXT NOT NULL CHECK (provider IN ('github', 'google')),
+  provider_user_id TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT,
+  avatar_url TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (provider, provider_user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_user_oauth_identities_user ON user_oauth_identities(user_id);
 
 CREATE TABLE IF NOT EXISTS web_sessions (
   sid TEXT PRIMARY KEY,
@@ -55,6 +67,7 @@ CREATE TABLE IF NOT EXISTS notes (
   portfolio_kind TEXT NOT NULL DEFAULT 'article' CHECK (portfolio_kind IN ('project', 'article')),
   portfolio_project_key TEXT,
   portfolio_metadata JSONB NOT NULL DEFAULT '{}',
+  user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -66,11 +79,15 @@ ALTER TABLE notes ADD COLUMN IF NOT EXISTS published_at TIMESTAMPTZ;
 ALTER TABLE notes ADD COLUMN IF NOT EXISTS portfolio_kind TEXT NOT NULL DEFAULT 'article';
 ALTER TABLE notes ADD COLUMN IF NOT EXISTS portfolio_project_key TEXT;
 ALTER TABLE notes ADD COLUMN IF NOT EXISTS portfolio_metadata JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS user_id TEXT REFERENCES users(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_notes_user ON notes(user_id);
 CREATE INDEX IF NOT EXISTS idx_notes_parent ON notes(parent_id);
 CREATE INDEX IF NOT EXISTS idx_notes_sort ON notes(sort_order);
 CREATE INDEX IF NOT EXISTS idx_notes_published ON notes(is_published, published_at DESC);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_notes_slug_unique ON notes(slug) WHERE slug IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS idx_notes_portfolio_project ON notes(portfolio_project_key) WHERE portfolio_project_key IS NOT NULL;
+DROP INDEX IF EXISTS idx_notes_slug_unique;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_notes_user_slug_unique ON notes(COALESCE(user_id, ''), LOWER(slug)) WHERE slug IS NOT NULL;
+DROP INDEX IF EXISTS idx_notes_portfolio_project;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_notes_user_portfolio_project ON notes(COALESCE(user_id, ''), LOWER(portfolio_project_key)) WHERE portfolio_project_key IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS note_publications (
   note_id TEXT PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
@@ -82,10 +99,24 @@ CREATE TABLE IF NOT EXISTS note_publications (
 );
 
 CREATE TABLE IF NOT EXISTS portfolio_publication_paths (
-  slug TEXT PRIMARY KEY,
+  username TEXT NOT NULL DEFAULT '',
+  slug TEXT NOT NULL,
   note_id TEXT NOT NULL REFERENCES note_publications(note_id) ON DELETE CASCADE,
   is_canonical BOOLEAN NOT NULL DEFAULT TRUE
 );
+ALTER TABLE portfolio_publication_paths ADD COLUMN IF NOT EXISTS username TEXT NOT NULL DEFAULT '';
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'portfolio_publication_paths'::regclass
+      AND conname = 'portfolio_publication_paths_pkey'
+  ) THEN
+    ALTER TABLE portfolio_publication_paths DROP CONSTRAINT portfolio_publication_paths_pkey;
+  END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_publication_user_slug ON portfolio_publication_paths(LOWER(username), LOWER(slug));
+CREATE INDEX IF NOT EXISTS idx_publication_slug_lower ON portfolio_publication_paths(LOWER(slug));
 CREATE UNIQUE INDEX IF NOT EXISTS idx_publication_canonical_path ON portfolio_publication_paths(note_id) WHERE is_canonical = TRUE;
 
 CREATE TABLE IF NOT EXISTS note_publication_inclusions (

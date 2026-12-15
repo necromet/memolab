@@ -45,12 +45,39 @@ export function documentHasWasmCells(doc) {
 
 const sanitizeIdent = sanitizeWasmTableIdent;
 
+const EXTERNAL_DATASET_MAX_BYTES = 32 * 1024 * 1024;
+
+function isSafeExternalDatasetUrl(raw) {
+  if (typeof raw !== 'string' || /[\s\\]/.test(raw) || raw.length > 2048) return false;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' || url.username || url.password) return false;
+    const host = url.hostname.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
+    if (!host || host === 'localhost' || host === '0.0.0.0' || host === '::1') return false;
+    if (/\.(?:localhost|local|internal|home|lan|arpa)$/.test(host)) return false;
+    if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
+      const [a, b] = host.split('.').map(Number);
+      if (a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)) return false;
+    }
+    if (host.includes(':') && (/^(?:0*:)*0*(?::1|:0)?$/.test(host) || /^(?:fc|fd|fe[89ab])/i.test(host))) return false;
+    return host.includes('.');
+  } catch {
+    return false;
+  }
+}
+
 export function getPublishedDataset(attrs) {
   const { publicDatasetUrl: url, format, byteSize } = attrs;
-  if (typeof url !== 'string' ||
-      !/^\/api\/public\/notes\/[\w-]+\/(?:artifacts\/\d+|linked\/\d+\/[\w-]+\/artifacts)\/[\da-f-]{36}\/download$/i.test(url) ||
-      !['csv', 'tsv', 'parquet'].includes(format) || !Number.isSafeInteger(byteSize) || byteSize <= 0) return null;
-  return { url, format, byteSize };
+  if (typeof url !== 'string' || !['csv', 'tsv', 'parquet'].includes(format)) return null;
+  if (/^\/api\/public\/notes\/[\w-]+\/(?:artifacts\/\d+|linked\/\d+\/[\w-]+\/artifacts)\/[\da-f-]{36}\/download$/i.test(url)) {
+    if (!Number.isSafeInteger(byteSize) || byteSize <= 0) return null;
+    return { url, format, byteSize };
+  }
+  if (isSafeExternalDatasetUrl(url)) {
+    const size = Number.isSafeInteger(byteSize) && byteSize > 0 ? byteSize : 0;
+    return { url, format, byteSize: size, external: true };
+  }
+  return null;
 }
 
 export function publishedDatasetCellKey(node, path) {
@@ -142,7 +169,55 @@ export function extractSeedTablesFromDocument(doc) {
   return Array.from(tables.values());
 }
 
-async function fetchPublishedDataset({ url, byteSize }, signal) {
+async function fetchPublishedDataset({ url, byteSize, external }, signal) {
+  if (external) {
+    let response;
+    try {
+      response = await fetch(url, { signal, credentials: 'omit', redirect: 'follow', cache: 'no-store' });
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      throw new Error('Could not fetch the external dataset URL (check network or remote CORS settings).');
+    }
+    if (!response.ok) throw new Error(`External dataset host returned HTTP ${response.status}.`);
+    const declared = Number(response.headers.get('Content-Length') || 0);
+    if (declared > EXTERNAL_DATASET_MAX_BYTES) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error('The external dataset exceeds the 32 MiB browser sandbox limit.');
+    }
+    const reader = response.body?.getReader();
+    if (!reader) {
+      const buffer = await response.arrayBuffer();
+      if (buffer.byteLength === 0 || buffer.byteLength > EXTERNAL_DATASET_MAX_BYTES) {
+        throw new Error('The external dataset is empty or exceeds the 32 MiB browser sandbox limit.');
+      }
+      return buffer;
+    }
+    const chunks = [];
+    let total = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          total += value.byteLength;
+          if (total > EXTERNAL_DATASET_MAX_BYTES) {
+            throw new Error('The external dataset exceeds the 32 MiB browser sandbox limit.');
+          }
+          chunks.push(value);
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    if (total === 0) throw new Error('The external dataset URL returned an empty file.');
+    const combined = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      combined.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return combined.buffer;
+  }
   const response = await fetch(url, { signal, credentials: 'omit', redirect: 'error', cache: 'no-store' });
   if (!response.ok || Number(response.headers.get('Content-Length')) !== byteSize) {
     throw new Error('Could not retrieve the full published dataset.');
@@ -612,9 +687,12 @@ async function ensureDuckDb(datasetBuffers = []) {
       const connection = await db.connect();
       // Import only the published buffers before locking down reader SQL.
       for (const [index, table] of SHARED_TABLES.entries()) {
-        const { format, byteSize } = table.publication;
+        const { format, byteSize, external } = table.publication;
         const bytes = datasetBuffers[index];
-        if (!(bytes instanceof ArrayBuffer) || bytes.byteLength !== byteSize) throw new Error('The published dataset file is incomplete.');
+        const invalidSize = external
+          ? (bytes.byteLength === 0 || bytes.byteLength > 32 * 1024 * 1024)
+          : (bytes.byteLength !== byteSize);
+        if (!(bytes instanceof ArrayBuffer) || invalidSize) throw new Error('The published dataset file is incomplete.');
         const file = 'published_dataset_' + index + '.' + format;
         const input = escapeSqlString(file);
         const read = format === 'parquet' ? 'read_parquet(' + input + ')' :

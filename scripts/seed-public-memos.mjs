@@ -117,13 +117,15 @@ function textBlock(type, text, attrs) {
 
 async function seed() {
   const target = process.argv[2];
+  const username = process.env.MEMOLAB_DEMO_USERNAME || 'memolab-demo';
   const password = process.env.MEMOLAB_DEMO_PASSWORD;
   if (!target || !password) {
-    throw new Error('Set MEMOLAB_DEMO_PASSWORD and run npm run demo:seed -- <local demo origin>.');
+    throw new Error('Set MEMOLAB_DEMO_PASSWORD and run npm run demo:seed -- <demo origin>.');
   }
   const url = new URL(target);
-  if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) {
-    throw new Error('Use the HTTP origin of a local Memolab demo instance.');
+  const localHttp = url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
+  if ((!localHttp && url.protocol !== 'https:') || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('Use the HTTPS origin of your Memolab demo instance or loopback HTTP for local setup.');
   }
 
   const covers = await Promise.all(demos.map(({ key }) => readFile(new URL(`demo-covers/${key}.webp`, import.meta.url))));
@@ -150,8 +152,9 @@ async function seed() {
   const { setupRequired } = await request('/api/auth/me');
   await request(`/api/auth/${setupRequired ? 'setup' : 'login'}`, {
     method: 'POST',
-    json: { username: 'memolab-demo', password, displayName: 'Memolab Demo' },
+    json: { username, password, displayName: 'Memolab Demo' },
   });
+  if (!cookie) throw new Error('Sign-in did not return a session cookie. Check PUBLIC_ORIGIN and reverse proxy HTTPS settings.');
 
   try {
     const { notes } = await request('/api/notes/flat');

@@ -14,6 +14,7 @@ interface LinkDialogProps {
   initialHref?: string;
   /** Whether the current selection already has a note link */
   initialNoteId?: string | null;
+  allowPageLinks?: boolean;
   rect: DOMRect | null;
   onClose: () => void;
 }
@@ -42,10 +43,11 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
   editor,
   initialHref = '',
   initialNoteId = null,
+  allowPageLinks = true,
   rect,
   onClose,
 }) => {
-  const [mode, setMode] = useState<DialogMode>(initialNoteId ? 'page' : 'url');
+  const [mode, setMode] = useState<DialogMode>(allowPageLinks && initialNoteId ? 'page' : 'url');
   const [url, setUrl] = useState(initialHref);
   const [notes, setNotes] = useState<NotePickerItem[]>([]);
   const [notesLoading, setNotesLoading] = useState(false);
@@ -54,8 +56,8 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
 
   useEffect(() => {
     setUrl(initialHref);
-    setMode(initialNoteId ? 'page' : 'url');
-  }, [initialHref, initialNoteId]);
+    setMode(allowPageLinks && initialNoteId ? 'page' : 'url');
+  }, [allowPageLinks, initialHref, initialNoteId]);
 
   useEffect(() => {
     if (mode === 'page' && notes.length === 0) {
@@ -177,7 +179,7 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
           >
             <Link2 size={13} /> Web link
           </button>
-          <button
+          {allowPageLinks && <button
             type="button"
             role="tab"
             aria-selected={mode === 'page'}
@@ -185,7 +187,7 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
             className={`tab gap-1.5 font-medium ${mode === 'page' ? 'tab-active text-primary' : 'text-base-content/70'}`}
           >
             <FileText size={13} /> Page link
-          </button>
+          </button>}
         </div>
         <div className="flex-1" />
         <button

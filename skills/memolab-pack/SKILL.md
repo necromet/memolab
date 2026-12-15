@@ -7,8 +7,10 @@ description: >-
   SQL cells, all 13 BI charts, KPIs, formatted tables, page filters, Pyodide
   Python cells, expandable cards, callouts, wide layouts, content tabs,
   merged tables, typography, videos, datasets, and attachments). Use when the
-  user wants to package, export, or document a codebase into MemoLab or create
-  a MemoLab-ready folder to move and paste into MemoLab.
+  user wants to package, export, showcase, or document a codebase into MemoLab
+  (including portfolio case studies, rich promotional/product technical READMEs,
+  architecture docs, or interactive BI notebooks) or create a MemoLab-ready
+  folder to move and paste into MemoLab.
 ---
 
 # MemoLab Pack
@@ -22,6 +24,7 @@ Before drafting the memo, do a fast scan of the repo root (manifests, README, to
 1. **Project scope** (when the repo has multiple apps, packages, or workflows): list the detected entry points/apps plus `Whole repository overview`.
 2. **Memo goal & format** (single-select, see [the extraction rubric](./references/codebase-to-memo-rubric.md)):
    - `Portfolio case study (Recommended)` — reader-facing story + `03-portfolio-draft.noteslab.json` + `04-portfolio-settings.md`
+   - `Promotional / rich technical README` — product-grade showcase memo (like a richer, interactive `README.md`) with value prop, quick start, capability bento, and full engineering depth
    - `Technical / architecture doc` — system design, API/layer maps, ops & onboarding notes
    - `Data / interactive BI notebook` — dataset-driven SQL, KPIs, charts, filters, and Python analysis
    - `Hybrid portfolio + live BI dashboard` — case study paired with interactive DuckDB/Pyodide cells
@@ -63,6 +66,7 @@ Read [the complete MemoLab schema reference](./references/memolab-schema-referen
   - Whenever the codebase contains **runnable Python code** (analysis, transforms, statistics, simulations, parsers, evaluation checks, or matplotlib plots), put it inside an interactive **Pyodide WASM `pythonCell`** (`type: "pythonCell"`, declaring `packages` as needed) — do not leave runnable Python as passive `codeBlock` text. Wire `note.sql("table_or_query")`, `await note.asql(...)`, and `note.export("table_name", df)` so Python WASM and DuckDB WASM share live tables. Reserve `codeBlock` (`language: "python"`) only for non-WASM server/OS/GPU code (e.g. FastAPI, subprocess, CUDA).
   - **Nullable DuckDB columns (`JsNull` guard) & narrow projections**: For large or wide datasets (>10k rows or many text columns), prefer `await note.asql('SELECT col1, col2 FROM "table" WHERE ...')` over `note.sql("table")` so DuckDB projects only the needed columns and filters NULLs before crossing the WASM bridge. Whenever a `pythonCell` loads a table with `note.sql(...)` or `await note.asql(...)` and passes columns into `.dropna()`, `.groupby()`, NumPy, or SciPy, normalize any `JsNull` values to `None` on `object` columns (and coerce numeric columns with `pd.to_numeric(..., errors="coerce")`) so the cell runs cleanly even on older Pyodide bridge builds where SQL `NULL`s arrive as `pyodide.ffi.jsnull`.
 - **Tables, Typography, Media & Drop Markers**: Support merged table headers (`colspan`/`rowspan`), `textStyle` font stacks/sizes/colors, HTTPS `video` embeds, HTTPS `image`s, and staged `datasets/`, `images/` (`<= 5 MiB`), and `attachments/` (`.ipynb`, `.pdf`, etc.). Place a `callout` marker at the exact spot each local `images/` or `attachments/` file should be dropped.
+- **Promotional / Rich Technical README (`mode: "promo"`)**: Treat the page as a flagship interactive `README.md` that sells the project through **engineering proof, never marketing fluff**. Lead above the fold with a crisp problem-vs-solution pitch, a `bento` or `columns-3` capability/differentiator grid grounded in concrete technical specs (protocols, runtimes, formats, guarantees), and an immediate Quick Start `callout` (`Rocket`/`Terminal`) + install/run snippet. Use `noteTabs` to separate scannable adoption paths (**Quick Start & Usage**, **Capabilities**, **Architecture & Internals**, **API / CLI / Config**, or **Benchmarks / Comparison**) and tuck dense schemas, env tables, and deep code walkthroughs into collapsed `toggle` cards (`open: false`) so nothing technical is sacrificed. Include real full-width comparison/config `table`s, live `pythonCell`/`sqlCell` proof when supported by repo code/data, and an honest engineering trust section (`ShieldCheck`/`AlertTriangle` boundaries + implemented vs. gated/planned reality). See [the extraction rubric](./references/codebase-to-memo-rubric.md) for the full `promo` blueprint.
 
 ## 4. Package Into the New Folder
 
@@ -77,7 +81,7 @@ This creates the new folder containing:
 - `00-START-HERE.md` — Ordered move/drop/paste checklist.
 - `01-memolab-document.json` — Validated canonical MemoLab TipTap JSON.
 - `02-memo.md` — MemoLab Markdown fallback (`<= 512 KB`).
-- `03-portfolio-draft.noteslab.json` + `04-portfolio-settings.md` — Generated in portfolio mode.
+- `03-portfolio-draft.noteslab.json` + `04-portfolio-settings.md` — Generated in `portfolio` mode, or whenever `spec.portfolio.summary` is provided (e.g., for public `promo`, `data`, or `hybrid` showcases).
 - `copy-to-clipboard.sh` — macOS clipboard script loading `public.html` + `public.utf8PlainText`.
 - `datasets/`, `images/`, `attachments/` (only when staged assets exist).
 - `_private/verification-log.md` (not for upload).

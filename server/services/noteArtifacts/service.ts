@@ -73,10 +73,16 @@ type ImportRequest = {
 const unavailableDataset = () => new StorageError('dataset_source_unavailable',
   'The retained source CSV is missing or has changed. Choose the original file from your device.', 409);
 
-export async function initializeImport(noteId: string, input: ImportRequest, actor: string, canReadStorage = false) {
+export async function initializeImport(
+  noteId: string,
+  input: ImportRequest,
+  actor: string,
+  canReadStorage = false,
+  uploader?: { userId?: string; isAdmin?: boolean },
+) {
   const location = await authoringLocation();
   return repo.locked(async () => {
-    const exists = await getOne('SELECT id,title FROM notes WHERE id=$1', [noteId]);
+    const exists = await getOne('SELECT id,title,user_id FROM notes WHERE id=$1', [noteId]);
     if (!exists) throw unavailable();
     const prior = await getOne('SELECT id,request FROM note_artifact_imports WHERE note_id=$1 AND idempotency_key=$2', [noteId, input.idempotencyKey]);
     if (prior) {
@@ -112,10 +118,14 @@ export async function initializeImport(noteId: string, input: ImportRequest, act
     if (input.dataset || dataset) {
       if (!/\.(csv|tsv)$/i.test(name || '')) throw new StorageError('dataset_extension', 'Choose a CSV or TSV file.', 400);
     }
+    const cfg = storageConfig();
+    const effectiveUserId = uploader?.userId ?? exists.user_id ?? undefined;
+    const enforceUserQuota = Boolean(effectiveUserId && !uploader?.isAdmin);
+    const effectiveMaxUpload = enforceUserQuota ? cfg.userMaxUploadBytes : cfg.maxUploadBytes;
     if (input.dataset || (dataset && input.dataset !== false)) {
-      const limit = Math.min(artifactPreviewLimit(), storageConfig().maxUploadBytes);
+      const limit = Math.min(artifactPreviewLimit(), effectiveMaxUpload);
       if (Number(size) > limit) {
-        const code = Number(size) <= storageConfig().maxUploadBytes ? 'dataset_preview_size' : 'dataset_size';
+        const code = Number(size) <= effectiveMaxUpload ? 'dataset_preview_size' : 'dataset_size';
         throw new StorageError(code, `This file exceeds the ${(limit / 1024 ** 2).toLocaleString()} MiB dataset attachment limit.`, 413);
       }
     }
@@ -126,6 +136,7 @@ export async function initializeImport(noteId: string, input: ImportRequest, act
       await query('INSERT INTO note_artifacts(id,note_id,title) VALUES($1,$2,$3)', [artifactId, noteId, name]);
     }
     const upload = await repo.initializeUpload({ name, size, mime: '', folderId: null, ownerDomain: 'notes', ownerId: noteId,
+      uploadedByUserId: effectiveUserId, enforceUserQuota,
       idempotencyKey: `notes-${repo.digest(`${noteId}:${input.idempotencyKey}`)}` }, actor, location);
     const { file_id: fileId } = await repo.getUpload(upload.id);
     const provenance = source ? { kind: dataset ? 'data-project' : 'storage', fileId: source.id, checksum: source.sha256,
@@ -151,6 +162,17 @@ export async function saveArtifactObject(fileId: string, kind: string, bytes: Bu
     }
     const usage = await repo.usage();
     if (usage.usedBytes + usage.reservedBytes + bytes.length > usage.quotaBytes) throw new StorageError('quota', 'Storage quota exceeded while saving the preview.', 409);
+    const owner = await getOne<{ uploaded_by_user_id: string | null; role: string | null }>(
+      'SELECT f.uploaded_by_user_id, u.role FROM storage_files f LEFT JOIN users u ON u.id = f.uploaded_by_user_id WHERE f.id = $1',
+      [fileId],
+    );
+    if (owner?.uploaded_by_user_id && owner.role !== 'admin') {
+      const cfg = storageConfig();
+      const personal = await repo.userUsage(owner.uploaded_by_user_id);
+      if (personal.usedBytes + personal.reservedBytes + bytes.length > cfg.userQuotaBytes) {
+        throw new StorageError('user_quota', 'Personal storage quota exceeded while saving the preview.', 409);
+      }
+    }
     const id = repo.id();
     await query("UPDATE storage_workspaces SET reserved_bytes=reserved_bytes+$1 WHERE id='default'", [bytes.length]);
     return getOne(`INSERT INTO storage_objects(id,workspace_id,file_id,kind,location,object_key,size,sha256,state,reservation)

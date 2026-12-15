@@ -18,15 +18,9 @@ import {
   FileSpreadsheet, BarChart3, LayoutGrid, Plus, Columns2, Columns3,
 } from 'lucide-react';
 
-export interface SlashMenuItem {
-  title: string;
-  description: string;
-  icon: string;
-  command: string;
-  group?: string;
-  keywords?: string[];
-  attrs?: Record<string, unknown>;
-}
+import type { SlashMenuItem } from '../../../lib/notes/slashCommandsCatalog';
+
+export type { SlashMenuItem };
 
 interface SlashMenuViewProps {
   items: SlashMenuItem[];

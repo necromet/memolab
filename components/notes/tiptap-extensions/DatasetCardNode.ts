@@ -1,7 +1,7 @@
 import { Node, mergeAttributes } from '@tiptap/core';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 import type { DatasetProfileColumn, DatasetSourceFormat } from '../../../lib/notes/wasm/sandboxProtocol';
-import type { DatasetStorageSource } from '../../../lib/notes/datasetStorage';
+import type { DatasetStorageSource, ExternalDatasetSource } from '../../../lib/notes/datasetStorage';
 import type { DatasetReplacementRequest } from '../DatasetImportDialog';
 import { DatasetCardNodeView } from './DatasetCardNodeView';
 
@@ -9,6 +9,8 @@ export interface DatasetCardAttributes {
   datasetId: string;
   sourceVersion?: string;
   storageSource?: DatasetStorageSource | null;
+  externalSource?: ExternalDatasetSource | null;
+  shareExternalSource?: boolean;
   publicDataset?: (DatasetStorageSource & { presentationId: string }) | null;
   tableName: string;
   fileName: string;
@@ -68,6 +70,8 @@ export const DatasetCardNode = Node.create<{
         renderHTML: attrs => attrs.sourceVersion ? { 'data-dataset-source-version': attrs.sourceVersion } : {},
       },
       storageSource: { default: null, rendered: false, parseHTML: () => null },
+      externalSource: { default: null, rendered: false, parseHTML: () => null },
+      shareExternalSource: { default: true, rendered: false, parseHTML: () => true },
       publicDataset: { default: null, rendered: false, parseHTML: () => null },
       tableName: {
         default: 'dataset',

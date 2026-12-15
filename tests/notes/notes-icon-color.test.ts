@@ -33,6 +33,7 @@ test('note icon colors round-trip, survive other edits, reset, and reject invali
   pool.query = query as any;
   const app = express();
   app.use(express.json());
+  app.use((req: any, _res, next) => { req.session = { userId: 'user_1', username: 'admin', role: 'admin' }; next(); });
   app.use('/notes', notesRoutes);
   const server = app.listen(0, '127.0.0.1');
   try {

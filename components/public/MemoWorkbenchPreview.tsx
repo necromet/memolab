@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { BarChart3, Database } from 'lucide-react';
+import { BarChart3, Database, FileText } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 type RegionFilter = 'All' | 'North America' | 'Europe' | 'APAC';
@@ -90,20 +90,21 @@ export function MemoWorkbenchPreview() {
       {/* Subtle theme-tinted ambient backdrop */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-6 -top-6 -bottom-4 rounded-[2rem] bg-gradient-to-b from-primary/10 via-primary/4 to-transparent blur-2xl opacity-70"
+        className="pointer-events-none absolute -inset-x-6 -top-6 -bottom-4 rounded-[2rem] bg-gradient-to-b from-primary/5 via-primary/3 to-transparent blur-2xl opacity-70"
       />
 
-      <div className="relative rounded-[calc(var(--radius-box)+4px)] border border-base-300 bg-base-100 shadow-xl overflow-hidden">
+      <div className="relative rounded-[calc(var(--radius-box)+4px)] border border-base-300 bg-base-100 shadow-lg overflow-hidden">
         {/* Minimal document window bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-base-300 bg-base-200/75">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
-              <span className="w-2.5 h-2.5 rounded-full bg-base-300" />
-              <span className="w-2.5 h-2.5 rounded-full bg-base-300" />
-              <span className="w-2.5 h-2.5 rounded-full bg-base-300" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#ff726c]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#f7bf50]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#52c77f]" />
             </div>
-            <span className="text-xs font-mono text-base-content/75 truncate">
-              q4_telemetry_memo.md
+            <span className="inline-flex items-center gap-2 sm:ml-2 text-xs sm:text-[13px] font-mono text-base-content/85">
+              <FileText size={15} aria-hidden="true" className="text-primary" />
+              query_report.md
             </span>
           </div>
 
@@ -113,7 +114,7 @@ export function MemoWorkbenchPreview() {
             aria-label="Filter preview by region"
             className="flex flex-wrap items-center gap-1"
           >
-            <span className="text-[11px] font-mono text-base-content/60 mr-1 hidden sm:inline">
+            <span className="text-xs font-mono text-base-content/60 mr-1 hidden sm:inline">
               $region
             </span>
             {REGIONS.map((region) => {
@@ -125,7 +126,7 @@ export function MemoWorkbenchPreview() {
                   aria-pressed={active}
                   onClick={() => setRegionFilter(region)}
                   className={cn(
-                    'relative px-2.5 py-1 rounded-field text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary cursor-pointer',
+                    'relative px-1.5 sm:px-3 py-2 sm:py-1.5 rounded-field text-xs sm:text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary cursor-pointer',
                     active
                       ? 'text-primary font-semibold'
                       : 'text-base-content/70 hover:text-base-content',
@@ -149,12 +150,12 @@ export function MemoWorkbenchPreview() {
         {/* Wide 2-column memo body */}
         <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-base-300">
           {/* Left: SQL Cell + Inline Metrics */}
-          <div className="lg:col-span-5 p-4 sm:p-5 flex flex-col justify-between gap-4 bg-base-200/25">
+          <div className="lg:col-span-5 min-w-0 p-4 sm:p-6 flex flex-col justify-between gap-4 bg-base-200/25">
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-base-content/65">
+              <div className="flex items-center justify-between gap-2 text-xs font-mono text-base-content/65">
                 <span className="inline-flex items-center gap-1.5">
-                  <Database size={12} className="text-primary" aria-hidden="true" />
-                  <span>sql · monthly_runs</span>
+                  <Database size={15} className="text-primary" aria-hidden="true" />
+                  <span>SQL · monthly_runs</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-success">
                   <span className="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true" />
@@ -163,16 +164,20 @@ export function MemoWorkbenchPreview() {
               </div>
 
               <div className="rounded-box border border-base-300 bg-base-100 overflow-hidden">
-                <pre className="p-3.5 text-xs font-mono overflow-x-auto text-base-content leading-relaxed">
+                <pre className="p-3.5 text-xs sm:text-[13px] font-mono overflow-x-auto text-base-content leading-relaxed">
                   <code>
                     <span className="text-primary">SELECT</span> month, SUM(queries) AS queries,{'\n'}
+                    {'       '}SUM(memos) AS memos,{'\n'}
                     {'       '}ROUND(AVG(latency_ms)) AS avg_ms{'\n'}
                     <span className="text-primary">FROM</span> read_parquet(&apos;runs.parquet&apos;){'\n'}
-                    <span className="text-primary">WHERE</span> region ={' '}
-                    <span className="text-secondary font-semibold">
-                      &apos;{regionFilter}&apos;
-                    </span>
-                    {'\n'}
+                    {regionFilter === 'All' ? (
+                      <span className="text-base-content/60">-- All regions</span>
+                    ) : (
+                      <>
+                        <span className="text-primary">WHERE</span> region ={' '}
+                        <span className="text-secondary font-semibold">&apos;{regionFilter}&apos;</span>
+                      </>
+                    )}{'\n'}
                     <span className="text-primary">GROUP BY</span> month <span className="text-primary">ORDER BY</span> month;
                   </code>
                 </pre>
@@ -182,7 +187,7 @@ export function MemoWorkbenchPreview() {
             {/* Two clean summary figures */}
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="rounded-box border border-base-300 bg-base-100 px-3.5 py-2.5">
-                <div className="text-[11px] font-mono text-base-content/65">Queries</div>
+                <div className="text-xs font-mono text-base-content/65">Queries</div>
                 <motion.div
                   key={`q-${regionFilter}`}
                   initial={reduceMotion ? false : { opacity: 0.4, y: 3 }}
@@ -195,7 +200,7 @@ export function MemoWorkbenchPreview() {
               </div>
 
               <div className="rounded-box border border-base-300 bg-base-100 px-3.5 py-2.5">
-                <div className="text-[11px] font-mono text-base-content/65">Avg WASM</div>
+                <div className="text-xs font-mono text-base-content/65">Avg WASM</div>
                 <motion.div
                   key={`l-${regionFilter}`}
                   initial={reduceMotion ? false : { opacity: 0.4, y: 3 }}
@@ -210,13 +215,13 @@ export function MemoWorkbenchPreview() {
           </div>
 
           {/* Right: Linked BI Visualization */}
-          <div className="lg:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-3 bg-base-100">
+          <div className="lg:col-span-7 min-w-0 p-4 sm:p-6 flex flex-col justify-between gap-3 bg-base-100">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-base-content">
-                <BarChart3 size={14} className="text-primary" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-base-content">
+                <BarChart3 size={17} className="text-primary" aria-hidden="true" />
                 <span>Monthly query volume</span>
               </span>
-              <div className="flex items-center gap-3 text-[11px] font-mono text-base-content/65">
+              <div className="flex items-center gap-3 text-xs font-mono text-base-content/65">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-xs bg-primary" aria-hidden="true" />
                   <span>Queries</span>

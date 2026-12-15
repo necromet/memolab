@@ -27,7 +27,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { NOTE_MOTION_EASE, NoteSegment } from '../runtime/NoteComputeControls';
 import { useNoteRuntime } from '../runtime/NoteRuntimeProvider';
-import { isDatasetStorageSource, isStorageAnalysisDataset, noteArtifactVersionPath, type DatasetStorageSource } from '../../../lib/notes/datasetStorage';
+import { isDatasetStorageSource, isExternalDatasetSource, isStorageAnalysisDataset, noteArtifactVersionPath, type DatasetStorageSource, type ExternalDatasetSource } from '../../../lib/notes/datasetStorage';
 import { findNoteBlock } from '../../../lib/native-agent/noteAssistant';
 import type { DatasetAttachmentChoice } from './DatasetCardNode';
 import { sanitizeTableIdentifier } from '../../../lib/notes/wasm/noteDag';
@@ -98,19 +98,21 @@ export const DatasetCardNodeView: React.FC<NodeViewProps> = ({
   const [shareDialog, setShareDialog] = useState(false);
   const [sharing, setSharing] = useState(false);
   const publicDataset = node.attrs.publicDataset;
+  const externalSource = isExternalDatasetSource(node.attrs.externalSource) ? node.attrs.externalSource : undefined;
+  const shareExternalSource = node.attrs.shareExternalSource !== false;
   const [sourceState, setSourceState] = useState<{ version: string; data: Awaited<ReturnType<typeof loadLocalDatasetSource>> }>();
 
   useEffect(() => {
-    if (storageSource || !noteId || !datasetId || !sourceVersion || runtime?.readerMode) return;
+    if (storageSource || externalSource || !noteId || !datasetId || !sourceVersion || runtime?.readerMode) return;
     let current = true;
     void loadLocalDatasetSource(noteId, datasetId, sourceVersion).then(data => {
       if (current) setSourceState({ version: sourceVersion, data });
     });
     return () => { current = false; };
-  }, [noteId, datasetId, sourceVersion, storageSource, runtime?.readerMode]);
+  }, [noteId, datasetId, sourceVersion, storageSource, externalSource, runtime?.readerMode]);
 
   const source = sourceState?.version === sourceVersion ? sourceState?.data : undefined;
-  const sourceMissing = !storageSource && (!sourceVersion || source === null);
+  const sourceMissing = !storageSource && !externalSource && (!sourceVersion || source === null);
 
   const isMissingLocally = Boolean(datasetId && runtime?.missingLocalDatasets.has(datasetId));
   const sampleColumns = useMemo(() => profile.map((c) => c.name), [profile]);
@@ -194,9 +196,15 @@ export const DatasetCardNodeView: React.FC<NodeViewProps> = ({
     setNameDraft(tableName);
   };
 
-  const handleReplaceFile = async (file: File, nextSource: DatasetStorageSource | undefined, signal: AbortSignal) => {
+  const handleReplaceFile = async (
+    file: File,
+    nextSource: DatasetStorageSource | undefined,
+    signal: AbortSignal,
+    _tableName?: string,
+    nextExternalSource?: ExternalDatasetSource,
+  ) => {
     if (!runtime) throw new Error('Open the dataset in the memo editor to replace it.');
-    const meta = await runtime.replaceDatasetFile({ datasetId, tableName, sourceVersion, storageSource }, file, next => {
+    const meta = await runtime.replaceDatasetFile({ datasetId, tableName, sourceVersion, storageSource, externalSource }, file, next => {
       if (editor.isDestroyed || !editor.isEditable) return false;
       const pos = node.attrs.blockId ? findNoteBlock(editor.state.doc, node.attrs.blockId)?.pos : getPos();
       if (typeof pos !== 'number') return false;
@@ -206,7 +214,7 @@ export const DatasetCardNodeView: React.FC<NodeViewProps> = ({
         (card.attrs.storageSource?.versionId ?? undefined) !== storageSource?.versionId) return false;
       editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...card.attrs, ...next, publicDataset: null }));
       return editor.state.doc.nodeAt(pos)?.attrs.sourceVersion === next.sourceVersion;
-    }, { storageSource: nextSource, signal });
+    }, { storageSource: nextSource, externalSource: nextExternalSource, signal });
     toast.success(`Updated "${tableName}" (${meta.rowCount.toLocaleString()} rows)`);
   };
 
@@ -332,6 +340,7 @@ export const DatasetCardNodeView: React.FC<NodeViewProps> = ({
 
               <span className="note-dataset-stats note-bi-tabular">
                 {rowCount.toLocaleString()} rows · {columnCount} cols · {formatBytes(byteSize)} · {format.toUpperCase()}
+                {externalSource ? (shareExternalSource ? ' · External URL (shared)' : ' · External URL (private)') : ''}
               </span>
             </div>
           </div>
@@ -356,6 +365,22 @@ export const DatasetCardNodeView: React.FC<NodeViewProps> = ({
                 <button type="button" disabled={busy} aria-label="Dataset options" className="notes-db-action notes-db-icon rounded-lg"><MoreHorizontal size={15} /></button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="notes-db-popup">
+                {externalSource && (
+                  <>
+                    <DropdownMenuItem onSelect={() => {
+                      updateAttributes({ shareExternalSource: !shareExternalSource });
+                      toast.success(
+                        shareExternalSource
+                          ? 'Publish updates to hide the external dataset URL from readers.'
+                          : 'Publish updates so readers can download and query this external dataset.',
+                      );
+                    }}>
+                      {shareExternalSource ? <Lock aria-hidden="true" /> : <Globe aria-hidden="true" />}
+                      {shareExternalSource ? 'Hide external URL on publish' : 'Share external URL on publish'}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 {storageSource && (
                   <>
                     {publicDataset ? (
@@ -377,6 +402,7 @@ export const DatasetCardNodeView: React.FC<NodeViewProps> = ({
                 <DropdownMenuItem onSelect={handleAutoChart}><BarChart3 size={13} /> Create chart</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {originalUrl ? <DropdownMenuItem asChild><a href={originalUrl}><Download size={13} /> Download original</a></DropdownMenuItem> :
+                  externalSource ? <DropdownMenuItem asChild><a href={externalSource.url} target="_blank" rel="noopener noreferrer" download={fileName}><Download size={13} /> Download from external URL</a></DropdownMenuItem> :
                   <DropdownMenuItem disabled={!source} onSelect={() => source && downloadLocalDatasetFile(source.file, source.file.name)}><Download size={13} /> Download original</DropdownMenuItem>}
                 <DropdownMenuItem disabled={!source && !storageSource} onSelect={() => {
                   if (storageSource) attachSource({ source: storageSource });

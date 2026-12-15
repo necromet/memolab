@@ -61,7 +61,7 @@ export async function includedPageAssets(noteId: string, blocks: any) {
 export async function readNotePublicationLinks(noteId: string) {
   return transaction(async () => {
     await query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    const note = await getOne(`SELECT n.blocks_json, COALESCE(p.revision, 0) AS revision
+    const note = await getOne(`SELECT n.blocks_json, n.user_id, COALESCE(p.revision, 0) AS revision
       FROM notes n LEFT JOIN note_publications p ON p.note_id=n.id WHERE n.id=$1`, [noteId]);
     if (!note) throw Object.assign(new Error('Memo not found.'), { status: 404 });
     const linkedIds = directlyLinkedNotes(note.blocks_json, noteId);
@@ -69,7 +69,7 @@ export async function readNotePublicationLinks(noteId: string) {
       FROM note_publication_inclusions WHERE parent_id=$1 AND revision=$2 ORDER BY child_id`, [noteId, note.revision]);
     const selected = new Map(saved.map(row => [row.child_id, row]));
     const children = linkedIds.length ? await getAll(`SELECT id, title, updated_at, blocks_json FROM notes
-      WHERE id=ANY($1::text[]) AND NOT is_published ORDER BY array_position($1::text[], id)`, [linkedIds]) : [];
+      WHERE id=ANY($1::text[]) AND NOT is_published AND user_id IS NOT DISTINCT FROM $2 ORDER BY array_position($1::text[], id)`, [linkedIds, note.user_id]) : [];
     const pages = await Promise.all(children.map(async child => {
       const prior = selected.get(child.id);
       const { fingerprint, ...assets } = await includedPageAssets(child.id, child.blocks_json);

@@ -390,22 +390,18 @@ export default function MemoSidebar({
               <span>Project home</span>
             </Link>
           </li>
-          <li>
-            <Link to="/p" onClick={onCloseMobile}>
-              <Globe size={14} aria-hidden="true" />
-              <span>Public Memos</span>
-            </Link>
-          </li>
-          <li>
-            <Link
-              to="/storage"
-              onClick={onCloseMobile}
-              className={location.pathname.startsWith('/storage') ? 'menu-active' : undefined}
-            >
-              <HardDrive size={14} aria-hidden="true" />
-              <span>Storage</span>
-            </Link>
-          </li>
+          {user?.role === 'admin' && (
+            <li>
+              <Link
+                to="/storage"
+                onClick={onCloseMobile}
+                className={location.pathname.startsWith('/storage') ? 'menu-active' : undefined}
+              >
+                <HardDrive size={14} aria-hidden="true" />
+                <span>Storage</span>
+              </Link>
+            </li>
+          )}
           <li>
             <Link
               to="/settings"

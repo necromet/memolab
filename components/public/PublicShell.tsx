@@ -23,9 +23,9 @@ interface NavItem {
 const PUBLIC_NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Home', match: (p) => p === '/' },
   { to: '/features', label: 'Features', match: (p) => p.startsWith('/features') },
-  { to: '/docs', label: 'Quick Start', match: (p) => p.startsWith('/docs') },
+  { to: '/docs/guide', label: 'Docs', match: (p) => p.startsWith('/docs/guide') },
+  { to: '/docs', label: 'Quick Start', match: (p) => p === '/docs' || p === '/docs/' },
   { to: '/about', label: 'About', match: (p) => p.startsWith('/about') },
-  { to: '/p', label: 'Public Memos', match: (p) => p === '/p' || p.startsWith('/p/') },
 ];
 
 const THEME_OPTIONS = [
@@ -84,7 +84,7 @@ export function PublicShell({
   themeSettings,
   mainClassName,
 }: PublicShellProps) {
-  const { authenticated, setupRequired } = useAuth();
+  const { authenticated } = useAuth();
   const location = useLocation();
   const reduceMotion = useReducedMotion();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -92,7 +92,8 @@ export function PublicShell({
 
   useEffect(() => {
     setMobileMenuOpen(false);
-  }, [location.pathname]);
+    if (!location.hash) window.scrollTo(0, 0);
+  }, [location.pathname, location.hash]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -112,15 +113,12 @@ export function PublicShell({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileMenuOpen]);
 
-  const primaryHref = authenticated ? '/notes' : '/login';
-  const primaryLabel = authenticated
-    ? 'Open workspace'
-    : setupRequired
-      ? 'Set up admin'
-      : 'Sign in';
+  const authPage = location.pathname === '/login' || location.pathname === '/register';
+  const returnTo = authPage ? new URLSearchParams(location.search).get('returnTo') : null;
+  const authQuery = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : '';
 
   return (
-    <div className="min-h-screen flex flex-col bg-base-100 text-base-content">
+    <div className="public-site min-h-screen flex flex-col bg-base-100 text-base-content">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn btn-primary btn-sm"
@@ -134,15 +132,15 @@ export function PublicShell({
           scrolled ? 'border-base-300 shadow-xs' : 'border-base-300/70',
         )}
       >
-        <div className="navbar max-w-6xl mx-auto px-4 sm:px-6 min-h-16 h-16 flex items-center justify-between gap-3">
+        <div className="navbar max-w-6xl mx-auto px-4 sm:px-6 min-h-16 sm:min-h-[76px] flex items-center justify-between gap-1.5">
           {/* Left: Brand mark + desktop navigation (inline flex prevents overlap at every width) */}
-          <div className="flex items-center gap-5 lg:gap-7 min-w-0">
+          <div className="flex items-center gap-5 lg:gap-12 min-w-0">
             <Link
               to="/"
               aria-label={`${MEMOLAB_BRAND_NAME} home`}
               className="inline-flex items-center py-1 rounded-field focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary shrink-0"
             >
-              <MemoLogo height={22} decorative />
+              <MemoLogo height={28} className="max-sm:max-w-[25vw]" decorative />
               <span className="sr-only">{MEMOLAB_BRAND_NAME}</span>
             </Link>
 
@@ -156,9 +154,9 @@ export function PublicShell({
                         to={item.to}
                         aria-current={active ? 'page' : undefined}
                         className={cn(
-                          'btn btn-ghost btn-sm h-8 min-h-8 px-2.5 lg:px-3 text-[13px] font-medium whitespace-nowrap transition-[background-color,color] duration-150',
+                          'btn btn-ghost btn-sm h-8 min-h-8 px-2.5 lg:px-3 text-sm font-medium whitespace-nowrap transition-[background-color,color] duration-150',
                           active
-                            ? 'bg-primary/12 text-primary font-semibold'
+                            ? 'text-primary font-semibold'
                             : 'text-base-content/75 hover:text-base-content hover:bg-base-200/75',
                         )}
                       >
@@ -171,20 +169,33 @@ export function PublicShell({
             </nav>
           </div>
 
-          {/* Right: Compact theme switcher, single primary action, mobile drawer toggle */}
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden sm:flex">
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+            <div className="hidden sm:flex sm:mr-2">
               <PublicThemeSwitcher themeSettings={themeSettings} compact />
             </div>
 
-            {location.pathname !== '/login' && (
-              <Link
-                to={primaryHref}
-                className="ui-arrow-nudge btn btn-primary btn-sm h-9 min-h-9 sm:h-8 sm:min-h-8 px-3 sm:px-3.5 text-xs sm:text-[13px] gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <span>{primaryLabel}</span>
-                <ArrowRight size={13} className="ui-arrow-icon" aria-hidden="true" />
+            {authenticated ? (
+              <Link to="/notes" className="btn btn-primary btn-sm h-10 gap-1.5 sm:px-4">
+                Open workspace
+                <ArrowRight size={15} className="hidden sm:block" aria-hidden="true" />
               </Link>
+            ) : (
+              <>
+                <Link
+                  to={`/login${authQuery}`}
+                  aria-current={location.pathname === '/login' ? 'page' : undefined}
+                  className="btn btn-outline border-base-300 h-10 px-2 sm:px-4 text-[13px] sm:text-sm"
+                >
+                  Login
+                </Link>
+                <Link
+                  to={`/register${authQuery}`}
+                  aria-current={location.pathname === '/register' ? 'page' : undefined}
+                  className="btn btn-primary h-10 px-3 sm:px-5 text-[13px] sm:text-sm"
+                >
+                  Register
+                </Link>
+              </>
             )}
 
             <button
@@ -271,8 +282,16 @@ export function PublicShell({
               <h2 className="footer-title text-base-content/70 opacity-100">Product</h2>
               <Link to="/" className="link link-hover text-sm py-1 inline-flex items-center">Home</Link>
               <Link to="/features" className="link link-hover text-sm py-1 inline-flex items-center">Features</Link>
-              <Link to="/p" className="link link-hover text-sm py-1 inline-flex items-center">Public Memos</Link>
-              <Link to={primaryHref} className="link link-hover text-sm py-1 inline-flex items-center">{primaryLabel}</Link>
+              <Link to="/docs/guide" className="link link-hover text-sm py-1 inline-flex items-center">Documentation</Link>
+              <Link to="/docs/guide#slash-commands" className="link link-hover text-sm py-1 inline-flex items-center">Slash Commands</Link>
+              {authenticated ? (
+                <Link to="/notes" className="link link-hover text-sm py-1">Open workspace</Link>
+              ) : (
+                <>
+                  <Link to={`/login${authQuery}`} className="link link-hover text-sm py-1">Login</Link>
+                  <Link to={`/register${authQuery}`} className="link link-hover text-sm py-1">Register</Link>
+                </>
+              )}
             </nav>
 
             <nav aria-label="Self-hosting documentation">

@@ -7,34 +7,86 @@
 .notes-portfolio-label > span { font-weight: 600; }
 .notes-portfolio-label > small { font-size: var(--ui-text-meta); color: var(--text-300); }
 .notes-portfolio-label > small[data-public='true'] { color: color-mix(in srgb, var(--semantic-success) 65%, var(--text-100)); }
-.note-publish-dialog { --note-canvas-max: 72rem; --note-canvas-gutter: clamp(1rem, 2.5vw, 2rem); display: flex; flex-direction: column; gap: 0; width: min(760px, calc(100vw - 32px)); max-width: none; max-height: min(90dvh, 920px); padding: 0; overflow: hidden; border: 1px solid var(--border-200); border-radius: 20px; color: var(--text-100); background: var(--bg-100); box-shadow: 0 24px 100px #0003; }
+.note-publish-dialog { --note-canvas-max: 72rem; --note-canvas-gutter: clamp(1rem, 2.5vw, 2rem); display: flex; flex-direction: column; gap: 0; width: min(580px, calc(100vw - 32px)); max-width: none; max-height: min(90dvh, 860px); padding: 0; overflow: hidden; border: 1px solid var(--border-200); border-radius: 20px; color: var(--text-100); background: var(--bg-100); box-shadow: var(--memolab-shadow-overlay); }
 .note-publish-dialog[data-preview='true'] { width: min(calc(var(--note-canvas-max) + var(--note-canvas-gutter) + var(--note-canvas-gutter)), calc(100vw - 32px)); }
-.note-publish-header { position: relative; display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 24px 26px 20px; margin: 0; text-align: left; }
+.note-publish-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 24px 18px;
+  text-align: left;
+  flex-shrink: 0;
+}
 .note-publish-header > * { margin: 0; }
-.note-publish-header-icon { display: grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px; border: 1px solid color-mix(in oklab, var(--color-primary) 18%, transparent); border-radius: 13px; color: var(--neon-color); background: color-mix(in oklab, var(--color-primary) 8%, transparent); }
+.note-publish-header-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: var(--color-primary);
+  background: color-mix(in oklab, currentColor 12%, transparent);
+}
+.note-publish-header-icon[data-success='true'] { color: var(--color-success); }
 .note-publish-heading { min-width: 0; flex: 1; }
+.note-publish-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .note-publish-heading [data-slot='dialog-title'] { font-size: 18px; line-height: 1.4; letter-spacing: -.025em; }
-.note-publish-heading [data-slot='dialog-description'] { margin-top: 4px; color: var(--text-400); font-size: var(--ui-text-meta); line-height: 1.6; }
-.note-publish-close { width: 30px; height: 30px; align-self: flex-start; color: var(--text-400); }
-.note-publish-navigation { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 26px 18px; border-bottom: 1px solid var(--border-200); }
-.note-publish-tabs { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--border-200); border-radius: 10px; background: var(--bg-200); }
-.note-publish-tabs button { display: inline-flex; gap: 7px; height: 30px; padding: 0 12px; border-radius: 7px; color: var(--text-400); font-size: var(--ui-text-meta); }
-.note-publish-tabs button[aria-pressed='true'] { color: var(--text-100); background: var(--bg-100); box-shadow: 0 1px 3px #0000000d; }
-.note-publish-status { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; color: var(--text-400); font-size: var(--ui-text-meta); }
-.note-publish-status[data-published='true'] { color: var(--neon-color); }
+.note-publish-heading [data-slot='dialog-description'] {
+  margin-top: 3px;
+  color: var(--text-400);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.note-publish-close { color: var(--text-300); margin-right: -8px; }
+.note-publish-tabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 20px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border-200);
+}
+.note-publish-tabs button {
+  gap: 7px;
+  height: 42px;
+  padding: 0 4px;
+  margin-bottom: -1px;
+  border: none;
+  border-radius: 0;
+  color: var(--text-400);
+  font-size: 13px;
+}
+.note-publish-tabs button:hover { color: var(--text-100); background: transparent; }
+.note-publish-tabs button[aria-pressed='true'] { color: var(--color-primary); box-shadow: inset 0 -2px; font-weight: 600; }
+.note-publish-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  color: var(--text-300);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+}
+.note-publish-status[data-published='true'] { color: var(--color-success); }
 .note-publish-status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.note-publish-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px 26px; scrollbar-width: thin; }
+.note-publish-access { display: flex; align-items: flex-start; gap: 12px; }
+.note-publish-access > svg { margin-top: 2px; flex-shrink: 0; color: var(--text-200); }
+.note-publish-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px; scrollbar-width: thin; font-size: 14px; line-height: 1.55; }
 .note-publish-dialog[data-preview='true'] .note-publish-body { padding-inline: var(--note-canvas-gutter, 2rem); }
 .note-publish-fields { display: grid; gap: 24px; min-width: 0; padding: 0; margin: 0; border: 0; }
 .note-publish-section { display: grid; gap: 16px; min-width: 0; }
 .note-publish-section + .note-publish-section { padding-top: 24px; border-top: 1px solid var(--border-200); }
 .note-publish-section-heading h3 { margin: 0; color: var(--text-100); font-size: var(--ui-text-label); font-weight: 600; }
-.note-publish-section-heading p { margin: 4px 0 0; color: var(--text-400); font-size: var(--ui-text-meta); line-height: 1.6; }
-.note-publish-placement { width: min(100%, 20rem); }
+.note-publish-section-heading p { margin: 4px 0 0; color: var(--text-400); font-size: 13px; line-height: 1.55; }
+
 .note-publish-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; }
 .note-publish-grid-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .note-publish-field { display: grid; gap: 8px; min-width: 0; }
-.note-publish-field > label { display: flex; align-items: baseline; gap: 6px; color: var(--text-200); font-size: var(--ui-text-meta); font-weight: 500; }
+.note-publish-field > label { display: flex; align-items: baseline; gap: 6px; color: var(--text-200); font-size: 13px; font-weight: 600; }
 .note-publish-field > label > span { color: var(--text-500); font-size: var(--ui-text-meta); font-weight: 400; }
 .note-technology-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; color: var(--text-200); font-size: var(--ui-text-meta); font-weight: 500; }
 .note-technology-heading .note-technology-add { min-height: 32px; color: var(--text-200); font-size: var(--ui-text-meta); }
@@ -72,18 +124,66 @@
   from { opacity: 0; transform: translate(var(--publish-menu-x), var(--publish-menu-y)) scale(.98); }
   to { opacity: 1; transform: none; }
 }
-.note-publish-option-title { display: inline-flex; align-items: center; gap: 8px; }
-.note-publish-option-description { margin: 3px 0 0; color: var(--text-400); font-size: var(--ui-text-meta); line-height: 1.5; }
 .note-publish-input::placeholder { color: var(--text-500); }
 .note-publish-input:focus-visible, .note-publish-select:focus-visible { outline: none; border-color: var(--neon-color); box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 12%, transparent); }
 .note-publish-summary { min-height: 84px; resize: vertical; line-height: 1.7; }
 .note-publish-hint { margin: 0; color: var(--text-400); font-size: var(--ui-text-meta); line-height: 1.65; }
-.note-publish-destination-hint { align-self: end; margin: 0; padding: 7px 0; color: var(--text-400); font-size: var(--ui-text-meta); line-height: 1.65; }
-.note-publish-url-field { display: flex; align-items: center; min-width: 0; overflow: hidden; border: 1px solid var(--border-200); border-radius: 9px; background: var(--bg-200); }
-.note-publish-url-field > span { flex-shrink: 0; padding: 0 12px; color: var(--text-400); font-size: var(--ui-text-meta); }
-.note-publish-url-field input { min-width: 0; height: 40px; border: 0; border-left: 1px solid var(--border-200); border-radius: 0; color: var(--text-100); background: var(--bg-100); font-family: var(--font-mono, monospace); font-size: var(--ui-text-meta); box-shadow: none; outline: none; }
-.note-publish-url-field:focus-within { border-color: var(--neon-color); box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 12%, transparent); }
+.note-publish-url-field, .note-published-link > div {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-300);
+  border-radius: 9px;
+  background: var(--bg-200);
+  font-size: 13px;
+}
+.note-publish-url-field > span {
+  padding: 0 12px;
+  max-width: 55%;
+  flex-shrink: 0;
+  color: var(--text-300);
+  overflow-wrap: anywhere;
+}
+.note-publish-url-field input, .note-published-link textarea {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border: 0;
+  border-radius: 0;
+  color: var(--text-100);
+  font-size: inherit;
+  outline: none;
+  box-shadow: none;
+}
+.note-publish-url-field input { border-left: 1px solid var(--border-200); background: var(--bg-100); }
+.note-publish-url-field:focus-within, .note-published-link > div:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 12%, transparent);
+}
 .note-publish-url-field input:focus-visible { box-shadow: none; outline: none; }
+.note-published-link { display: flex; align-items: center; gap: 10px; }
+.note-published-link textarea {
+  resize: none;
+  height: auto;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+  max-height: 8rem;
+  padding-block: 10px;
+  font: inherit;
+  background: transparent;
+}
+.note-publish-fields.note-publish-details { gap: 14px; }
+.note-published-link > div { flex: 1; padding-left: 12px; gap: 9px; }
+.note-published-link > div > svg { flex-shrink: 0; color: var(--text-400); }
+.note-published-link a { display: grid; place-items: center; width: 40px; min-height: 42px; align-self: stretch; color: var(--color-primary); }
+.note-published-link a:hover { background: var(--surface-hover); }
+.note-published-link a:focus-visible { outline-offset: -3px; }
+.note-published-link button { min-height: 42px; min-width: 110px; font-size: 13px; }
+.note-publish-edit-link summary { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-size: 13px; color: var(--text-300); }
+.note-publish-edit-link summary::-webkit-details-marker { display: none; }
+.note-publish-edit-link[open] summary { margin-bottom: 12px; }
+.note-publish-edit-link[open] summary svg { transform: rotate(180deg); }
 .note-publish-disclosure { border: 1px solid var(--border-200); border-radius: 12px; overflow: hidden; }
 .note-publish-disclosure > summary { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; }
 .note-publish-disclosure > summary::-webkit-details-marker { display: none; }
@@ -91,7 +191,7 @@
 .note-publish-disclosure > summary > svg { flex-shrink: 0; color: var(--text-400); transition: transform 150ms ease; }
 .note-publish-disclosure[open] > summary > svg { transform: rotate(180deg); }
 .note-publish-disclosure-icon { display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px; color: var(--text-300); background: var(--bg-200); }
-.note-publish-disclosure strong, .note-publish-feature strong { display: block; color: var(--text-200); font-size: var(--ui-text-meta); font-weight: 500; }
+.note-publish-disclosure strong, .note-publish-feature strong { display: block; color: var(--text-200); font-size: 13px; font-weight: 600; }
 .note-publish-disclosure small, .note-publish-feature small { display: block; margin-top: 3px; color: var(--text-400); font-size: var(--ui-text-meta); line-height: 1.6; }
 .note-publish-disclosure-body { display: grid; gap: 16px; padding: 4px 16px 16px; }
 .note-publish-cover { position: relative; overflow: hidden; border: 1px solid var(--border-200); border-radius: 10px; }
@@ -108,43 +208,56 @@
 .note-publish-linked-page > .note-publish-hint { padding: 0 0 10px; overflow-wrap: anywhere; }
 .note-publish-linked-page p { margin: 0; }
 .note-publish-linked-page ul { margin: 0; padding-inline-start: 1.25em; list-style: disc; }
-.note-publish-footer { display: grid; gap: 14px; padding: 18px 26px; border-top: 1px solid var(--border-200); background: var(--bg-100); }
-.note-published-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-200); }
-.note-published-link a { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--neon-color); font-size: var(--ui-text-meta); text-decoration: none; }
-.note-published-link a:hover { text-decoration: underline; }
-.note-published-link button { display: inline-flex; gap: 6px; height: 28px; color: var(--text-300); font-size: var(--ui-text-meta); }
-.note-publish-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.note-publish-footer {
+  display: grid;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border-200);
+  background: var(--bg-100);
+  flex-shrink: 0;
+}
+.note-publish-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .note-publish-actions > div { display: flex; align-items: center; gap: 8px; }
-.note-publish-actions > div > button { display: inline-flex; gap: 7px; height: 36px; padding: 0 14px; border-radius: 8px; font-size: var(--ui-text-meta); }
-.note-publish-primary { color: var(--bg-100); background: var(--text-100); }
-.note-publish-primary:hover { background: var(--text-200); }
+.note-publish-actions button { font-size: 13px; gap: 7px; }
+.note-publish-actions .btn-outline, .note-published-link .btn-outline { border-color: var(--border-300); }
 .note-publish-private { display: inline-flex; align-items: center; gap: 6px; color: var(--text-400); font-size: var(--ui-text-meta); }
-.note-publish-unpublish { height: 32px; padding: 0; color: var(--text-400); font-size: var(--ui-text-meta); }
-.note-publish-unpublish:hover { color: var(--text-100); background: transparent; }
-.note-publish-error { margin: 0; padding: 10px 12px; border: 1px solid #f8717140; border-radius: 8px; color: light-dark(#b42318, #fca5a5); background: #f871710a; font-size: var(--ui-text-meta); line-height: 1.6; }
+.note-publish-actions .note-publish-unpublish { color: var(--color-error); padding-inline: 6px; margin-left: -6px; }
+.note-publish-error { overflow-wrap: anywhere; max-height: 16dvh; overflow-y: auto; margin: 0; padding: 10px 12px; border: 1px solid #f8717140; border-radius: 8px; color: light-dark(#b42318, #fca5a5); background: #f871710a; font-size: var(--ui-text-meta); line-height: 1.6; }
 .note-publish-preview { --note-unit: 18px; font-size: var(--note-unit); width: 100%; max-width: var(--note-canvas-max, 72rem); margin-inline: auto; min-height: 180px; padding: 4px 0 16px; overflow-wrap: break-word; word-break: normal; }
 @media (max-width: 600px) {
   .note-publish-dialog { width: calc(100vw - 20px); max-height: 94dvh; border-radius: 16px; }
   .note-publish-header { gap: 10px; padding: 18px 16px 16px; }
   .note-publish-header-icon { width: 36px; height: 36px; flex-basis: 36px; border-radius: 11px; }
   .note-publish-heading [data-slot='dialog-title'] { font-size: 16px; }
-  .note-publish-heading [data-slot='dialog-description'] { max-width: 230px; font-size: var(--ui-text-meta); }
-  .note-publish-navigation { gap: 8px; padding: 0 16px 14px; }
-  .note-publish-tabs button { gap: 5px; padding: 0 9px; font-size: var(--ui-text-meta); }
-  .note-publish-status { gap: 4px; max-width: 105px; font-size: var(--ui-text-meta); }
+  .note-publish-tabs { justify-content: space-between; gap: 4px; padding: 0 16px; }
+  .note-publish-tabs button { gap: 5px; padding: 0 3px; font-size: var(--ui-text-meta); }
+  .note-publish-status { gap: 4px; }
   .note-publish-body { padding: 20px 16px; }
   .note-publish-grid { grid-template-columns: 1fr; gap: 14px; }
   .note-publish-grid-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .note-publish-destination-hint { padding: 0; }
   .note-publish-url-field { flex-wrap: wrap; }
-  .note-publish-url-field > span { width: 100%; padding: 8px 12px; font-size: var(--ui-text-meta); }
+  .note-publish-url-field > span { width: 100%; max-width: none; padding: 8px 12px; font-size: var(--ui-text-meta); }
   .note-publish-url-field input { border-left: 0; border-top: 1px solid var(--border-200); }
+  .note-published-link { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .note-published-link button { min-height: 42px; }
   .note-publish-footer { padding: 14px 16px; gap: 10px; }
   .note-publish-private { display: none; }
-  .note-publish-actions { justify-content: flex-end; flex-wrap: wrap; }
-  .note-publish-actions > div { justify-content: flex-end; flex-wrap: wrap; }
+  .note-publish-actions { flex-wrap: wrap; }
+  .note-publish-actions > div { flex: 1; justify-content: flex-end; }
   .note-publish-unpublish { margin-right: auto; }
-  .note-publish-actions > div > button { height: 38px; padding: 0 12px; }
+  .note-publish-actions > div > button { height: 42px; padding: 0 10px; white-space: nowrap; }
+  .note-publish-private + div > button { flex: 1; }
+}
+@media (max-width: 400px) {
+  .note-publish-actions > div { flex-basis: 100%; }
+  .note-publish-actions > div > button { flex: 1; }
+  .note-publish-header-icon { display: none; }
+  .note-publish-actions button { font-size: 12px; }
+}
+@media (max-height: 500px) {
+  .note-publish-header, .note-publish-footer { padding-block: 8px; }
+  .note-publish-dialog { max-height: 97dvh; }
+  .note-publish-footer { max-height: 35dvh; overflow-y: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .note-publish-disclosure > summary > svg, .note-publish-select, .note-publish-select [data-dropdown-chevron] { transition: none; }

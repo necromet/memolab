@@ -8,6 +8,7 @@ import {
   FiCopy,
   FiDownload,
   FiFileText,
+  FiLink2,
   FiList,
   FiSliders,
 } from 'react-icons/fi';
@@ -27,7 +28,9 @@ import { NotePopover, NoteSelect } from '@memolab/ui/note-controls';
 import { revealNoteTarget } from '@memolab/ui/note-tabs';
 import { downloadBlob } from '@memolab/ui/note-bi';
 import { portfolioReadingFontStack, requestFontFamily } from '@memolab/ui/fonts';
+import type { useThemeSettings } from '../../hooks/useThemeSettings';
 import { MEMOLAB_BRAND_NAME } from '../../lib/brand';
+import { PublicShell } from './PublicShell';
 import '@memolab/ui/note-document.css';
 import './Pages.css';
 
@@ -117,16 +120,24 @@ function ProjectPages({ navigation }: { navigation?: ProjectNavigation }) {
   );
 }
 
-export default function PublicReaderPage({ theme = 'dark' }: { theme?: 'dark' | 'light' }) {
-  const { slug = '', linkedId } = useParams<{ slug: string; linkedId?: string }>();
+interface PublicReaderPageProps {
+  theme?: 'dark' | 'light';
+  themeSettings?: ReturnType<typeof useThemeSettings>;
+}
+
+export default function PublicReaderPage({ theme = 'dark', themeSettings }: PublicReaderPageProps) {
+  const resolvedTheme = themeSettings?.theme ?? theme;
+  const { username, slug = '', linkedId } = useParams<{ username?: string; slug: string; linkedId?: string }>();
   const location = useLocation();
   const navigate = useNavigate();
   const { hash } = location;
 
   const apiPath = useMemo(() => {
-    const base = `/api/public/pages/${encodeURIComponent(slug)}`;
+    const base = username
+      ? `/api/public/pages/${encodeURIComponent(username)}/${encodeURIComponent(slug)}`
+      : `/api/public/pages/${encodeURIComponent(slug)}`;
     return linkedId ? portfolioLinkedEntryPath(base, linkedId) : base;
-  }, [slug, linkedId]);
+  }, [username, slug, linkedId]);
 
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
@@ -145,7 +156,7 @@ export default function PublicReaderPage({ theme = 'dark' }: { theme?: 'dark' | 
     fetch(apiPath, { signal: controller.signal, cache: 'no-cache' })
       .then(async (res) => {
         if (!res.ok) {
-          throw Object.assign(new Error('Published page unavailable'), { status: res.status });
+          throw Object.assign(new Error('Shared memo unavailable'), { status: res.status });
         }
         return res.json();
       })
@@ -166,7 +177,7 @@ export default function PublicReaderPage({ theme = 'dark' }: { theme?: 'dark' | 
           setState({
             loading: false,
             entry: null,
-            error: { message: err?.message || 'Could not load page', status: err?.status },
+            error: { message: err?.message || 'Could not load memo', status: err?.status },
           });
         }
       });
@@ -187,7 +198,7 @@ export default function PublicReaderPage({ theme = 'dark' }: { theme?: 'dark' | 
 
   useEffect(() => {
     const previous = document.title;
-    const title = page?.title || (state.error?.status === 404 ? 'Memo not found' : 'Public Memos');
+    const title = page?.title || (state.error?.status === 404 ? 'Memo not found' : 'Shared Memo');
     document.title = formatDocumentTitle([title], MEMOLAB_BRAND_NAME);
     return () => {
       document.title = previous;
@@ -368,11 +379,8 @@ export default function PublicReaderPage({ theme = 'dark' }: { theme?: 'dark' | 
 
   if (state.loading) {
     return (
-      <div className="min-h-screen bg-base-100 text-base-content">
-        <div className="pages-section page-article !pt-10">
-          <Link to="/p" className="back-link">
-            <FiArrowLeft aria-hidden="true" /> Back to Public Memos
-          </Link>
+      <PublicShell themeSettings={themeSettings}>
+        <div className="pages-section page-article !pt-8">
           <div className="pages-loading" role="status" aria-label="Loading memo">
             <span className="pages-loading-label">
               <FiFileText aria-hidden="true" /> Loading memo…
@@ -386,22 +394,22 @@ export default function PublicReaderPage({ theme = 'dark' }: { theme?: 'dark' | 
             </div>
           </div>
         </div>
-      </div>
+      </PublicShell>
     );
   }
 
   if (state.error || !page) {
     const missing = state.error?.status === 404;
     return (
-      <div className="min-h-screen bg-base-100 text-base-content">
-        <div className="pages-section !pt-10">
-          <Link to="/p" className="back-link">
-            <FiArrowLeft aria-hidden="true" /> Back to Public Memos
+      <PublicShell themeSettings={themeSettings}>
+        <div className="pages-section !pt-8">
+          <Link to="/" className="back-link">
+            <FiArrowLeft aria-hidden="true" /> Back to {MEMOLAB_BRAND_NAME}
           </Link>
           <div className="pages-state" role="alert">
             <FiAlertCircle className="pages-state-icon" aria-hidden="true" />
             <h1>{missing ? 'Memo not found' : 'This memo could not be loaded'}</h1>
-            <p>{missing ? 'This memo may have moved or is no longer published.' : 'Please try again in a moment.'}</p>
+            <p>{missing ? 'This link may have changed or is no longer shared.' : 'Please try again in a moment.'}</p>
             {!missing && (
               <button type="button" className="btn btn-outline btn-sm" onClick={retry}>
                 Try again
@@ -409,29 +417,48 @@ export default function PublicReaderPage({ theme = 'dark' }: { theme?: 'dark' | 
             )}
           </div>
         </div>
-      </div>
+      </PublicShell>
     );
   }
 
+  const authorLabel = page.author?.displayName?.trim() || page.author?.username?.trim();
+
   return (
-    <div className="min-h-screen bg-base-100 text-base-content">
+    <PublicShell themeSettings={themeSettings}>
       <article
         ref={articleRef}
-        className="pages-section page-article !pt-10"
+        className="pages-section page-article !pt-7 sm:!pt-9"
         style={{
           '--note-unit': `${readingSize}px`,
           '--note-reading-font': fontStack,
         } as React.CSSProperties}
       >
-        <div className="flex items-center justify-between gap-4 mb-4">
-          <Link to="/p" className="back-link !mb-0">
-            <FiArrowLeft aria-hidden="true" /> Back to Public Memos
-          </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-base-content/70">
+            <span className="inline-flex items-center gap-1.5 font-mono text-base-content/65">
+              <FiLink2 size={12} className="text-primary shrink-0" aria-hidden="true" />
+              <span>Shared memo</span>
+            </span>
+            {authorLabel && (
+              <>
+                <span aria-hidden="true" className="text-base-content/40">·</span>
+                <span className="text-base-content/80">
+                  by <strong className="font-medium text-base-content">{authorLabel}</strong>
+                  {page.author?.username && page.author.username !== authorLabel && (
+                    <span className="font-mono text-[11px] text-base-content/60 ml-1">
+                      (@{page.author.username})
+                    </span>
+                  )}
+                </span>
+              </>
+            )}
+          </div>
+
           <Link
             to="/notes"
-            className="link link-hover text-xs text-base-content/70"
+            className="link link-hover text-xs text-base-content/65"
           >
-            Open in workspace
+            Open workspace
           </Link>
         </div>
 
@@ -584,10 +611,10 @@ export default function PublicReaderPage({ theme = 'dark' }: { theme?: 'dark' | 
         <NoteArticleBody
           key={page.id}
           page={{ blocks: page.blocks, reproducibility: page.reproducibility }}
-          theme={theme}
+          theme={resolvedTheme}
           ignoreInlineFontFamily={hasFontOverride}
         />
       </article>
-    </div>
+    </PublicShell>
   );
 }

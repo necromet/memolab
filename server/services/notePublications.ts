@@ -17,6 +17,9 @@ import { validateProjectSelectSql } from './dataProjects/sqlValidation';
 import { getManagedViewStatus } from './dataProjects/viewService';
 import { activateProjectOutline, checkProjectPlacement, lockProjectPages, projectOutlineChanged, releaseProjectOutline } from './noteProjectPages';
 import { directlyLinkedNotes, includedPageAssets, includedPageChanged, linkedPublicationAssetPath, type LinkedPublicationInput, type LinkedPublicationScope } from './notePublicationInclusions';
+import { isAllowedUrl } from '../lib/urlSafety';
+import { externalDatasetConfig } from '../lib/securityConfig';
+import { isExternalDatasetSource, validateExternalDatasetUrl } from '../../lib/notes/datasetStorage';
 
 const badRequest = (message: string) => Object.assign(new Error(message), { status: 400 });
 const publicationConflict = (message: string) => Object.assign(new Error(message), { status: 409 });
@@ -70,11 +73,18 @@ export async function mapPublicationMedia(entry: any, convert: (src: string) => 
       delete next.attrs.originalDownloadUrl;
       if (next.type === 'datasetCard') {
         delete next.attrs.publicDatasetUrl;
-        if (!retainSharedDatasetSource || !next.attrs.publicDataset) {
+        delete next.attrs.publicDatasetExternal;
+        const hasSharedExternal = isExternalDatasetSource(next.attrs.externalSource) && next.attrs.shareExternalSource !== false;
+        const hasSharedStorage = Boolean(next.attrs.publicDataset);
+        if (!retainSharedDatasetSource || !hasSharedStorage) {
           delete next.attrs.storageSource;
           delete next.attrs.sourceVersion;
         }
-        if (!next.attrs.publicDataset) {
+        if (!hasSharedExternal) {
+          delete next.attrs.externalSource;
+          delete next.attrs.shareExternalSource;
+        }
+        if (!hasSharedStorage && !hasSharedExternal) {
           delete next.attrs.sampleRows;
           delete next.attrs.profile;
         }
@@ -304,14 +314,30 @@ export async function prepareManagedSqlCellsForPublication(blocks: any): Promise
   return visitConsumers(withProducers);
 }
 
+async function noteAuthor(userId: string | null | undefined) {
+  if (!userId) return undefined;
+  const user = await getOne<{ username: string; display_name: string }>(
+    'SELECT username, display_name FROM users WHERE id = $1 LIMIT 1',
+    [userId],
+  );
+  if (!user) return undefined;
+  return { username: user.username, displayName: user.display_name || user.username };
+}
+
 async function snapshotFromNote(row: any) {
   const metadata = validatePortfolioFields(row.portfolio_kind || 'article', row.portfolio_project_key, notePortfolioMetadata(row.portfolio_metadata));
   const slug = row.slug || row.id;
   if (typeof slug !== 'string' || !/^[\w.-]+$/.test(slug) || slug.length > 160) throw badRequest('Use a slug of up to 160 letters, numbers, hyphens, underscores or dots');
+  const author = await noteAuthor(row.user_id);
+  const canonicalPath = author
+    ? `/p/${encodeURIComponent(author.username)}/${encodeURIComponent(slug)}`
+    : `/p/${encodeURIComponent(slug)}`;
   let entry: any = {
     id: row.id, kind: row.portfolio_kind || 'article', projectKey: row.portfolio_project_key || undefined,
     title: String(row.title || 'Untitled'), summary: row.summary || '', slug,
-    canonicalPath: `/p/${encodeURIComponent(slug)}`, icon: row.icon || 'FileText', iconColor: row.icon_color || null,
+    canonicalPath,
+    ...(author ? { author } : {}),
+    icon: row.icon || 'FileText', iconColor: row.icon_color || null,
     coverUrl: row.cover_url || undefined,
     ...metadata, blocks: getNoteDocument(parseNoteJson(row.blocks_json, [])),
   };
@@ -338,6 +364,29 @@ async function snapshotFromNote(row: any) {
     }
     throw badRequest('Images must use HTTPS URLs or images uploaded to this note');
   }, true);
+  const extCfg = externalDatasetConfig();
+  const validateExternalDatasets = (node: any) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(validateExternalDatasets); return; }
+    if (node.type === 'datasetCard' && node.attrs?.externalSource != null) {
+      if (!extCfg.enabled) throw badRequest('External HTTPS datasets are disabled on this instance.');
+      const ext = node.attrs.externalSource;
+      try {
+        const validated = validateExternalDatasetUrl(String(ext?.url || ''), {
+          format: ext?.format,
+          allowedHosts: extCfg.allowedHosts,
+        });
+        if (!isAllowedUrl(validated.url)) {
+          throw new Error('External dataset URL must point to a public hostname.');
+        }
+        node.attrs.externalSource = validated;
+      } catch (error: any) {
+        throw badRequest(error?.message || 'Invalid external dataset URL.');
+      }
+    }
+    if (node.content) validateExternalDatasets(node.content);
+  };
+  validateExternalDatasets(entry.blocks);
   entry = { ...entry, blocks: await prepareManagedSqlCellsForPublication(entry.blocks) };
   try {
     validateNoteDocument(entry.blocks);
@@ -369,7 +418,7 @@ async function prepareIncludedPages(row: any, entry: any, selection?: LinkedPubl
   if (selected.size !== selection.pages.length || [...selected.keys()].some(id => !directIds.includes(id))) {
     throw badRequest('Choose only drafts directly linked from this memo.');
   }
-  const children = selected.size ? await getAll('SELECT * FROM notes WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE', [[...selected.keys()]]) : [];
+  const children = selected.size ? await getAll('SELECT * FROM notes WHERE id=ANY($1::text[]) AND user_id IS NOT DISTINCT FROM $2 ORDER BY id FOR UPDATE', [[...selected.keys()], row.user_id ?? null]) : [];
   if (children.length !== selected.size || children.some(child => child.is_published || child.updated_at !== selected.get(child.id))) {
     throw publicationConflict('A selected draft changed, was published, or was removed. Reload linked drafts and review them again.');
   }
@@ -420,12 +469,22 @@ export async function writeNotePublication(row: any, preserveDate = false, expec
   await checkProjectPlacement(row.id, entry.kind, entry.supporting, true);
   const included = await prepareIncludedPages(row, entry, selection);
   const artifacts = await validatePublicationAssets(row.id, entry.blocks);
-  // Resolve artifact references before taking the global slug lock.
-  await query("SELECT pg_advisory_xact_lock(hashtext('portfolio-publication-paths'))");
-  const paths = [entry.slug, entry.projectKey].filter((path): path is string => !!path);
-  const conflict = await getOne('SELECT note_id FROM portfolio_publication_paths WHERE slug=ANY($1::text[]) AND note_id<>$2', [paths, row.id]);
-  const idConflict = await getOne('SELECT id FROM notes WHERE (id=ANY($1::text[]) OR portfolio_project_key=ANY($1::text[])) AND id<>$2', [paths, row.id]);
-  const aliasConflict = await getOne('SELECT note_id FROM portfolio_publication_paths WHERE slug=$1 AND note_id<>$2', [row.id, row.id]);
+  // Resolve artifact references before taking the author-scoped slug lock.
+  const ownerUsername = entry.author?.username || '';
+  await query("SELECT pg_advisory_xact_lock(hashtext($1))", [`portfolio-publication-paths:${ownerUsername.toLowerCase()}`]);
+  const paths = [entry.slug, entry.projectKey].filter((path): path is string => !!path).map(p => p.toLowerCase());
+  const conflict = await getOne(
+    'SELECT note_id FROM portfolio_publication_paths WHERE LOWER(username)=LOWER($1) AND LOWER(slug)=ANY($2::text[]) AND note_id<>$3',
+    [ownerUsername, paths, row.id],
+  );
+  const idConflict = await getOne(
+    'SELECT id FROM notes WHERE user_id IS NOT DISTINCT FROM $1 AND (LOWER(id)=ANY($2::text[]) OR LOWER(portfolio_project_key)=ANY($2::text[])) AND id<>$3',
+    [row.user_id ?? null, paths, row.id],
+  );
+  const aliasConflict = await getOne(
+    'SELECT note_id FROM portfolio_publication_paths WHERE LOWER(username)=LOWER($1) AND LOWER(slug)=LOWER($2) AND note_id<>$3',
+    [ownerUsername, row.id, row.id],
+  );
   if (conflict || idConflict || aliasConflict) throw Object.assign(new Error('This URL is already reserved. Choose another slug.'), { status: 409 });
   const published = await getOne(`INSERT INTO note_publications(note_id,snapshot_json,source_fingerprint,published_at)
     VALUES($1,$2::jsonb,$3,COALESCE($4::timestamptz,NOW())) ON CONFLICT(note_id) DO UPDATE
@@ -435,9 +494,17 @@ export async function writeNotePublication(row: any, preserveDate = false, expec
   await pinArtifactReferences(row.id, published.revision, [...artifacts, ...included.artifacts]);
   if (entry.kind === 'project') await activateProjectOutline(row.id, expectedOutlineRevision);
   await query('UPDATE portfolio_publication_paths SET is_canonical=FALSE WHERE note_id=$1', [row.id]);
-  await query('INSERT INTO portfolio_publication_paths(slug,note_id,is_canonical) VALUES($1,$2,TRUE) ON CONFLICT(slug) DO UPDATE SET is_canonical=TRUE', [entry.slug, row.id]);
-  if (entry.projectKey && entry.projectKey !== entry.slug) {
-    await query('INSERT INTO portfolio_publication_paths(slug,note_id,is_canonical) VALUES($1,$2,FALSE) ON CONFLICT(slug) DO NOTHING', [entry.projectKey, row.id]);
+  await query(
+    `INSERT INTO portfolio_publication_paths(username,slug,note_id,is_canonical) VALUES($1,$2,$3,TRUE)
+     ON CONFLICT (LOWER(username), LOWER(slug)) DO UPDATE SET is_canonical=TRUE, username=EXCLUDED.username`,
+    [ownerUsername, entry.slug, row.id],
+  );
+  if (entry.projectKey && entry.projectKey.toLowerCase() !== entry.slug.toLowerCase()) {
+    await query(
+      `INSERT INTO portfolio_publication_paths(username,slug,note_id,is_canonical) VALUES($1,$2,$3,FALSE)
+       ON CONFLICT (LOWER(username), LOWER(slug)) DO NOTHING`,
+      [ownerUsername, entry.projectKey, row.id],
+    );
   }
   await query('UPDATE notes SET is_published=TRUE,published_at=$2 WHERE id=$1', [row.id, published.published_at]);
 }
@@ -475,8 +542,30 @@ export async function publishedNoteRows() {
   return getAll(`SELECT p.* FROM note_publications p JOIN notes n ON n.id=p.note_id WHERE n.is_published=TRUE ORDER BY p.published_at DESC`);
 }
 
-export async function publishedNoteSummaryRows() {
-  return getAll(`SELECT p.note_id, p.source_fingerprint, p.revision, p.published_at, p.updated_at, p.snapshot_json - 'blocks' AS snapshot_json FROM note_publications p JOIN notes n ON n.id=p.note_id WHERE n.is_published=TRUE ORDER BY p.published_at DESC`);
+export async function publishedNoteSummaryRows(username?: string) {
+  if (username) {
+    return getAll(
+      `SELECT p.note_id, p.source_fingerprint, p.revision, p.published_at, p.updated_at,
+        p.snapshot_json - 'blocks' AS snapshot_json,
+        u.username AS author_username, u.display_name AS author_display_name
+       FROM note_publications p
+       JOIN notes n ON n.id = p.note_id
+       JOIN users u ON u.id = n.user_id
+       WHERE n.is_published = TRUE AND LOWER(u.username) = LOWER($1)
+       ORDER BY p.published_at DESC`,
+      [username],
+    );
+  }
+  return getAll(
+    `SELECT p.note_id, p.source_fingerprint, p.revision, p.published_at, p.updated_at,
+      p.snapshot_json - 'blocks' AS snapshot_json,
+      u.username AS author_username, u.display_name AS author_display_name
+     FROM note_publications p
+     JOIN notes n ON n.id = p.note_id
+     LEFT JOIN users u ON u.id = n.user_id
+     WHERE n.is_published = TRUE
+     ORDER BY p.published_at DESC`,
+  );
 }
 
 /** Read one consistent public snapshot and return blocks only for the requested page. */
@@ -494,6 +583,16 @@ export async function portfolioEvidenceRows(slug?: string) {
 export function publicationEntry(row: any) {
   const entry = { kind: 'article', ...parseNoteJson(row.snapshot_json), publishedAt: row.published_at, updatedAt: row.updated_at };
   for (const key of ['relatedProject', 'parentProject', 'projectRef', 'articlesPath', 'articleCount']) delete entry[key];
+  const authorUsername = entry.author?.username || row.author_username;
+  if (authorUsername) {
+    entry.author = {
+      username: authorUsername,
+      displayName: entry.author?.displayName || row.author_display_name || authorUsername,
+    };
+    if (entry.slug && (!entry.canonicalPath || entry.canonicalPath === `/p/${encodeURIComponent(entry.slug)}`)) {
+      entry.canonicalPath = `/p/${encodeURIComponent(authorUsername)}/${encodeURIComponent(entry.slug)}`;
+    }
+  }
   return { ...entry, title: entry.projectName || entry.title };
 }
 
@@ -560,6 +659,11 @@ export async function publicPublicationEntry(row: any, includeBlocks = false, li
       if (next.type === 'datasetCard' && next.attrs.publicDataset) {
         next.attrs.publicDatasetUrl = `${artifactUrl(next.attrs.publicDataset.presentationId)}/download`;
         delete next.attrs.publicDataset;
+      } else if (next.type === 'datasetCard' && isExternalDatasetSource(next.attrs.externalSource) && next.attrs.shareExternalSource !== false) {
+        next.attrs.publicDatasetUrl = next.attrs.externalSource.url;
+        next.attrs.publicDatasetExternal = true;
+        delete next.attrs.externalSource;
+        delete next.attrs.shareExternalSource;
       }
     }
     if (next.marks) next.marks = next.marks.flatMap((mark: any) => mark.type === 'noteLink'
@@ -611,15 +715,40 @@ export function publicPortfolioMarkdown(entry: Awaited<ReturnType<typeof publicP
   ].filter(Boolean).join('\n\n') + '\n';
 }
 
-export async function publicPortfolioEntries() {
-  const rows = (await publishedNoteSummaryRows()).filter(row => isListedPortfolioEntry(publicationEntry(row)));
+export async function publicPortfolioEntries(username?: string) {
+  const rows = (await publishedNoteSummaryRows(username)).filter(row => isListedPortfolioEntry(publicationEntry(row)));
   return Promise.all(rows.map(row => publicationWithPublicMedia(row, false)));
 }
 
-export async function findPublicPublication(slug: string) {
-  return getOne(`SELECT p.* FROM note_publications p JOIN notes n ON n.id=p.note_id
-    LEFT JOIN portfolio_publication_paths paths ON paths.note_id=p.note_id
-    WHERE n.is_published=TRUE AND (paths.slug=$1 OR p.note_id=$1) LIMIT 1`, [slug]);
+export async function findPublicPublication(slug: string, username?: string) {
+  if (username) {
+    return getOne(
+      `SELECT p.*, u.username AS author_username, u.display_name AS author_display_name
+       FROM note_publications p
+       JOIN notes n ON n.id = p.note_id
+       LEFT JOIN users u ON u.id = n.user_id
+       LEFT JOIN portfolio_publication_paths paths ON paths.note_id = p.note_id
+       WHERE n.is_published = TRUE
+         AND (
+           (LOWER(paths.username) = LOWER($2) AND LOWER(paths.slug) = LOWER($1))
+           OR (LOWER(u.username) = LOWER($2) AND p.note_id = $1)
+         )
+       LIMIT 1`,
+      [slug, username],
+    );
+  }
+  return getOne(
+    `SELECT p.*, u.username AS author_username, u.display_name AS author_display_name
+     FROM note_publications p
+     JOIN notes n ON n.id = p.note_id
+     LEFT JOIN users u ON u.id = n.user_id
+     LEFT JOIN portfolio_publication_paths paths ON paths.note_id = p.note_id
+     WHERE n.is_published = TRUE
+       AND (LOWER(paths.slug) = LOWER($1) OR p.note_id = $1)
+     ORDER BY (u.role = 'admin') DESC NULLS LAST, p.published_at ASC
+     LIMIT 1`,
+    [slug],
+  );
 }
 
 /** Compatibility for former collection URLs: zero or one project article. */

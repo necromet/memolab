@@ -1,8 +1,11 @@
+export type OAuthProvider = 'github' | 'google';
+
 export interface PublicUser {
   id: string;
   username: string;
   displayName: string;
   role: 'admin' | 'member';
+  hasPassword?: boolean;
 }
 
 export interface AuthState {
@@ -10,6 +13,9 @@ export interface AuthState {
   authenticated: boolean;
   setupRequired: boolean;
   allowRegistration: boolean;
+  oauthProviders: OAuthProvider[];
+  oauthSignupAllowed: boolean;
+  demoEditorEnabled: boolean;
   user: PublicUser | null;
 }
 

@@ -1,17 +1,28 @@
+x-database-env: &database-env
+  PG_HOST: postgres
+  PG_PORT: 5432
+  PG_SSL: "false"
+  PG_DATABASE: ${PG_DATABASE:-memolab}
+  PG_USER: ${PG_USER:-memolab}
+  PG_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in .env}
+
+x-secrets: &secrets
+  SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+  DB_ENCRYPTION_KEY: ${DB_ENCRYPTION_KEY:?Set DB_ENCRYPTION_KEY in .env}
+
 services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${PG_USER:-memolab}
-      POSTGRES_PASSWORD: ${PG_PASSWORD:-memolab}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in .env}
       POSTGRES_DB: ${PG_DATABASE:-memolab}
-    ports:
-      - "5432:5432"
+    networks: [database]
     volumes:
       - memolab_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-memolab} -d ${PG_DATABASE:-memolab}"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -23,26 +34,35 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "${SERVER_PORT:-3101}:3101"
+      - "127.0.0.1:${SERVER_PORT:-3101}:3101"
+    networks: [default, database]
     environment:
+      <<: [*database-env, *secrets]
       NODE_ENV: production
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: 3101
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3101}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3101}
-      PG_HOST: postgres
-      PG_PORT: 5432
-      PG_DATABASE: ${PG_DATABASE:-memolab}
-      PG_USER: ${PG_USER:-memolab}
-      PG_PASSWORD: ${PG_PASSWORD:-memolab}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
       AUTO_MIGRATE: "true"
-      SESSION_SECRET: ${SESSION_SECRET:-replace-this-with-at-least-32-random-characters-for-sessions}
-      DB_ENCRYPTION_KEY: ${DB_ENCRYPTION_KEY:-replace-this-with-at-least-32-random-characters-for-db-keys}
-      MEMOLAB_ADMIN_USERNAME: ${MEMOLAB_ADMIN_USERNAME:-admin}
-      MEMOLAB_ADMIN_PASSWORD: ${MEMOLAB_ADMIN_PASSWORD:-memolab-change-me-123}
+      MEMOLAB_ADMIN_USERNAME: ${MEMOLAB_ADMIN_USERNAME:-}
+      MEMOLAB_ADMIN_PASSWORD: ${MEMOLAB_ADMIN_PASSWORD:-}
       MEMOLAB_ALLOW_REGISTRATION: ${MEMOLAB_ALLOW_REGISTRATION:-false}
+      MEMOLAB_DEMO_MODE: ${MEMOLAB_DEMO_MODE:-false}
+      OAUTH_GITHUB_CLIENT_ID: ${OAUTH_GITHUB_CLIENT_ID:-}
+      OAUTH_GITHUB_CLIENT_SECRET: ${OAUTH_GITHUB_CLIENT_SECRET:-}
+      OAUTH_GOOGLE_CLIENT_ID: ${OAUTH_GOOGLE_CLIENT_ID:-}
+      OAUTH_GOOGLE_CLIENT_SECRET: ${OAUTH_GOOGLE_CLIENT_SECRET:-}
+      MEMOLAB_OAUTH_ALLOW_SIGNUP: ${MEMOLAB_OAUTH_ALLOW_SIGNUP:-true}
+      MEMOLAB_MAX_NOTES_PER_USER: ${MEMOLAB_MAX_NOTES_PER_USER:-100}
+      MEMOLAB_MAX_IMAGE_BYTES_PER_USER: ${MEMOLAB_MAX_IMAGE_BYTES_PER_USER:-10485760}
+      EXTERNAL_DATASETS_ENABLED: ${EXTERNAL_DATASETS_ENABLED:-true}
+      EXTERNAL_DATASET_ALLOWED_HOSTS: ${EXTERNAL_DATASET_ALLOWED_HOSTS:-*}
+      EXTERNAL_DATASET_MAX_BYTES: ${EXTERNAL_DATASET_MAX_BYTES:-33554432}
       STORAGE_ENABLED: ${STORAGE_ENABLED:-true}
       STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      STORAGE_USER_QUOTA_BYTES: ${STORAGE_USER_QUOTA_BYTES:-52428800}
+      STORAGE_USER_MAX_UPLOAD_BYTES: ${STORAGE_USER_MAX_UPLOAD_BYTES:-10485760}
       STORAGE_LOCAL_PATH: /app/data/storage/objects
       STORAGE_SPOOL_PATH: /app/data/storage/spool
     volumes:
@@ -55,21 +75,22 @@ services:
       postgres:
         condition: service_healthy
     command: ["npx", "tsx", "server/storageWorker.ts", "--if-enabled"]
+    networks: [default, database]
     environment:
+      <<: [*database-env, *secrets]
       NODE_ENV: production
-      PG_HOST: postgres
-      PG_PORT: 5432
-      PG_DATABASE: ${PG_DATABASE:-memolab}
-      PG_USER: ${PG_USER:-memolab}
-      PG_PASSWORD: ${PG_PASSWORD:-memolab}
-      SESSION_SECRET: ${SESSION_SECRET:-replace-this-with-at-least-32-random-characters-for-sessions}
-      DB_ENCRYPTION_KEY: ${DB_ENCRYPTION_KEY:-replace-this-with-at-least-32-random-characters-for-db-keys}
       STORAGE_ENABLED: ${STORAGE_ENABLED:-true}
       STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      STORAGE_USER_QUOTA_BYTES: ${STORAGE_USER_QUOTA_BYTES:-52428800}
+      STORAGE_USER_MAX_UPLOAD_BYTES: ${STORAGE_USER_MAX_UPLOAD_BYTES:-10485760}
       STORAGE_LOCAL_PATH: /app/data/storage/objects
       STORAGE_SPOOL_PATH: /app/data/storage/spool
     volumes:
       - memolab_data:/app/data
+
+networks:
+  database:
+    internal: true
 
 volumes:
   memolab_pgdata:

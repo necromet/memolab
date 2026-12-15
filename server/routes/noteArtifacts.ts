@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { getOne, query } from '../db/pg';
 import { requireNoteArtifactSchema } from '../db/noteArtifacts';
 import { storageId, storageName } from '../../lib/storage/contracts';
-import { validSessionModes } from '../middleware/auth';
+import { isAdminSession, sessionUserId, validSessionModes } from '../middleware/auth';
 import { storageConfig, StorageError } from '../services/storage/config';
 import { parseRange } from '../services/storage/fileTypes';
 import { contentDisposition } from '../services/storage/contentDisposition';
@@ -25,6 +25,18 @@ const draftNoteId = (req: Request) => String(req.params.noteId);
 const actor = (req: Request) => repo.digest(req.sessionID || 'session');
 const publicRevision = (value: unknown) => z.coerce.number().int().min(1).max(2147483647).parse(value);
 
+router.param('noteId', async (req, _res, next, noteId) => {
+  try {
+    const userId = sessionUserId(req);
+    if (!userId) return next(new StorageError('auth_required', 'Authentication required.', 401));
+    const owned = await getOne('SELECT id FROM notes WHERE id=$1 AND user_id=$2', [String(noteId), userId]);
+    if (!owned) return next(missing());
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
 const importInput = z.object({
   idempotencyKey: z.uuid(),
   name: storageName.optional(),
@@ -41,13 +53,21 @@ const importInput = z.object({
 
 router.get('/:noteId/artifact-imports', async (req, res) => {
   await authoringLocation();
-  res.json({ imports: await listImports(draftNoteId(req)), maxUploadBytes: storageConfig().maxUploadBytes });
+  const cfg = storageConfig();
+  const admin = isAdminSession(req);
+  res.json({
+    imports: await listImports(draftNoteId(req)),
+    maxUploadBytes: admin ? cfg.maxUploadBytes : cfg.userMaxUploadBytes,
+    userQuotaBytes: admin ? cfg.quota : cfg.userQuotaBytes,
+  });
 });
 router.post('/:noteId/artifact-imports', async (req, res) => {
   const { dataProjectSource, ...input } = importInput.parse(req.body);
   const modes = validSessionModes(req.session);
+  const userId = sessionUserId(req);
+  const admin = isAdminSession(req);
   if (input.sourceFileId && !modes.includes('storage')) throw new StorageError('storage_auth', 'Unlock Storage to copy this file.', 401);
-  if (!dataProjectSource) return res.status(202).json(await initializeImport(draftNoteId(req), input, actor(req)));
+  if (!dataProjectSource) return res.status(202).json(await initializeImport(draftNoteId(req), input, actor(req), false, { userId, isAdmin: admin }));
   if (!modes.includes('database')) throw new StorageError('database_auth', 'Unlock Database Lab to attach a Data Project source.', 401);
   const { projectId, datasetId } = dataProjectSource;
   const dataset = (await getProjectDatasets(projectId)).find(row => row.id === datasetId);
@@ -57,7 +77,7 @@ router.post('/:noteId/artifact-imports', async (req, res) => {
   res.status(202).json(await initializeImport(draftNoteId(req), { ...input, datasetSource: {
     projectId, datasetId, fileId: dataset.sourceFileId, filename: dataset.sourceFileName,
     checksum: dataset.sourceSha256, size: dataset.sourceSize,
-  } }, actor(req), modes.includes('storage')));
+  } }, actor(req), modes.includes('storage'), { userId, isAdmin: admin }));
 });
 router.get('/:noteId/artifact-imports/:id', async (req, res) => {
   await requireNoteArtifactSchema();

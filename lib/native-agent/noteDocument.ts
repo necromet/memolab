@@ -1,6 +1,6 @@
 import { validateNoteLayouts } from '../notes/noteLayouts';
 import { validateNoteTabs } from '../notes/noteTabs';
-import { isDatasetStorageSource } from '../notes/datasetStorage';
+import { isDatasetStorageSource, isExternalDatasetSource } from '../notes/datasetStorage';
 import { isArtifactReference, validateArtifactNode } from './noteArtifactNodes';
 import { z } from 'zod';
 import { noteVideoSource } from '@memolab/config';
@@ -127,8 +127,11 @@ export function validateNoteDocument(
     if(node.type==='datasetCard'){
       const attrs=node.attrs||{};
       if(attrs.storageSource!==undefined&&attrs.storageSource!==null&&!isDatasetStorageSource(attrs.storageSource))throw new Error('Invalid datasetCard storageSource');
+      if(attrs.externalSource!==undefined&&attrs.externalSource!==null&&!isExternalDatasetSource(attrs.externalSource))throw new Error('Invalid datasetCard externalSource');
+      if(attrs.shareExternalSource!==undefined&&typeof attrs.shareExternalSource!=='boolean')throw new Error('Invalid datasetCard shareExternalSource');
       if (attrs.publicDataset != null && !isArtifactReference(attrs.publicDataset)) throw new Error('Invalid datasetCard publicDataset');
-      for(const key of ['datasetId','sourceVersion','tableName','fileName','format','createdAt'])if(attrs[key]!==undefined&&attrs[key]!==null&&(typeof attrs[key]!=='string'||attrs[key].length>200))throw new Error('Invalid datasetCard attributes');
+      if(attrs.sourceVersion!==undefined&&attrs.sourceVersion!==null&&(typeof attrs.sourceVersion!=='string'||attrs.sourceVersion.length>2100))throw new Error('Invalid datasetCard sourceVersion');
+      for(const key of ['datasetId','tableName','fileName','format','createdAt'])if(attrs[key]!==undefined&&attrs[key]!==null&&(typeof attrs[key]!=='string'||attrs[key].length>200))throw new Error('Invalid datasetCard attributes');
       for(const key of ['byteSize','rowCount','columnCount'])if(attrs[key]!==undefined&&attrs[key]!==null&&(typeof attrs[key]!=='number'||!Number.isFinite(attrs[key])||attrs[key]<0))throw new Error('Invalid datasetCard metrics');
       if(attrs.profile!==undefined&&(!Array.isArray(attrs.profile)||attrs.profile.length>200))throw new Error('Invalid datasetCard profile');
       if(attrs.sampleRows!==undefined&&(!Array.isArray(attrs.sampleRows)||attrs.sampleRows.length>50))throw new Error('Invalid datasetCard sampleRows');

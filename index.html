@@ -24,8 +24,8 @@
         z-index: 1000;
         display: grid;
         place-items: center;
-        background: var(--color-base-100, oklch(19.5% 0.012 55));
-        color: var(--color-primary, oklch(74% 0.115 58));
+        background: var(--color-base-100, #101016);
+        color: var(--color-primary, #ac9aff);
       }
 
       #startup-screen svg {
@@ -116,6 +116,7 @@
       {
         const screen = document.getElementById('startup-screen');
         const root = document.getElementById('root');
+        const publicPage = /^\/(?:login|register|features|about|docs(?:\/guide)?)?\/?$/.test(location.pathname);
         const wordmark = screen.querySelector('svg');
         const artwork = wordmark.querySelector('image');
         const pen = wordmark.querySelector('path');
@@ -160,7 +161,7 @@
         // A failed SVG request must still let the application open.
         const entrance = drawLogo().then(() => true, () => false);
         routeReady.then(async workspaceReady => {
-          if (!reduceMotion && (workspaceReady || await entrance)) {
+          if (!reduceMotion && (publicPage || workspaceReady || await entrance)) {
             const exit = screen.animate(
               { opacity: [1, 0] },
               { duration: exitDuration, easing: 'ease-out', fill: 'forwards' },

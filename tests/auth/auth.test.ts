@@ -6,6 +6,8 @@ import { hashPassword, verifyPassword } from '../../server/lib/passwords';
 import { requireAuth, sessionUserId } from '../../server/middleware/auth';
 import { createAuthRouter } from '../../server/routes/auth';
 import { pool } from '../../server/db/pg';
+import { allowedOrigins, sessionCookieOptions } from '../../server/lib/origins';
+import { validateSecurityConfig } from '../../server/lib/securityConfig';
 
 test('scrypt password hashing verifies matching passwords, rejects wrong passwords, and uses unique salts', async () => {
   const hashA = await hashPassword('correct-horse-battery');
@@ -18,7 +20,24 @@ test('scrypt password hashing verifies matching passwords, rejects wrong passwor
   assert.equal(await verifyPassword('correct-horse-battery', 'invalid-hash'), false);
 });
 
-test('auth router enforces first-run setup, session authentication, logout, and protected API routes', async () => {
+test('production rejects template secrets and uses secure cookies and explicit origins', () => {
+  const env = {
+    NODE_ENV: 'production',
+    PUBLIC_ORIGIN: 'https://demo.example.com',
+    SESSION_SECRET: 'dev-session-secret-change-before-production',
+    DB_ENCRYPTION_KEY: 'b63d327a05df6d84f2beaf3491bef0a9',
+  };
+  assert.throws(() => validateSecurityConfig(env), /SESSION_SECRET/);
+  env.SESSION_SECRET = '9ed835d083fcfd47f2833775b7dc07a8';
+  assert.doesNotThrow(() => validateSecurityConfig(env));
+  assert.throws(() => validateSecurityConfig({ ...env, COOKIE_SECURE: 'false' }), /COOKIE_SECURE/);
+  assert.throws(() => validateSecurityConfig({ ...env, PUBLIC_ORIGIN: 'http://demo.example.com' }), /PUBLIC_ORIGIN/);
+  assert.throws(() => validateSecurityConfig({ ...env, PG_PASSWORD: 'memolab' }), /PG_PASSWORD/);
+  assert.deepEqual(allowedOrigins(env), ['https://demo.example.com']);
+  assert.equal(sessionCookieOptions(env).secure, true);
+});
+
+test('auth router handles first-run setup, member registration, sign-in, and public demo access', async () => {
   const users: Array<{
     id: string;
     username: string;
@@ -32,8 +51,10 @@ test('auth router enforces first-run setup, session authentication, logout, and 
   }> = [];
 
   const originalQuery = pool.query;
+  const originalConnect = pool.connect;
   pool.query = (async (sql: string, params: any[] = []) => {
     const q = sql.toLowerCase();
+    if (/^(begin|commit|rollback|lock table )/.test(q)) return { rows: [] };
     if (q.includes('count(*)')) {
       return { rows: [{ count: String(users.length) }] };
     }
@@ -74,8 +95,12 @@ test('auth router enforces first-run setup, session authentication, logout, and 
     }
     throw new Error(`Unexpected SQL in auth test: ${sql}`);
   }) as any;
+  pool.connect = (async () => ({ query: pool.query, release() {} })) as any;
 
   let sessionUser: string | undefined;
+  let sessionRole: string | undefined;
+  const previousDemoMode = process.env.MEMOLAB_DEMO_MODE;
+  const previousRegistration = process.env.MEMOLAB_ALLOW_REGISTRATION;
   const app = express();
   app.use(express.json());
   app.use((req: any, _res, next) => {
@@ -86,11 +111,18 @@ test('auth router enforces first-run setup, session authentication, logout, and 
       set userId(val: string | undefined) {
         sessionUser = val;
       },
+      get role() {
+        return sessionRole;
+      },
+      set role(val: string | undefined) {
+        sessionRole = val;
+      },
       regenerate(cb: (err?: unknown) => void) {
         cb();
       },
       destroy(cb: (err?: unknown) => void) {
         sessionUser = undefined;
+        sessionRole = undefined;
         cb();
       },
       save(cb: (err?: unknown) => void) {
@@ -163,8 +195,57 @@ test('auth router enforces first-run setup, session authentication, logout, and 
     });
     assert.equal(goodLogin.status, 200);
     assert.equal((await fetch(`${base}/api/notes`)).status, 200);
+
+    // A new member can register, sign out, then sign back in to the same workspace.
+    await fetch(`${base}/api/auth/logout`, { method: 'POST' });
+    process.env.MEMOLAB_ALLOW_REGISTRATION = 'true';
+    const credentials = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'jo', password: 'member-password-123' }),
+    };
+    assert.equal((await (await fetch(`${base}/api/auth/me`)).json()).allowRegistration, true);
+    const signup = await fetch(`${base}/api/auth/register`, credentials);
+    assert.equal(signup.status, 200);
+    const { user: registered } = await signup.json();
+    assert.equal(registered.role, 'member');
+    assert.equal(registered.username, 'jo');
+    assert.equal((await (await fetch(`${base}/api/notes`)).json()).userId, registered.id);
+    await fetch(`${base}/api/auth/logout`, { method: 'POST' });
+    assert.equal((await fetch(`${base}/api/notes`)).status, 401);
+    assert.equal((await fetch(`${base}/api/auth/register`, credentials)).status, 409);
+    const returning = await fetch(`${base}/api/auth/login`, credentials);
+    assert.equal(returning.status, 200);
+    assert.equal((await returning.json()).user.id, registered.id);
+    assert.equal((await (await fetch(`${base}/api/notes`)).json()).userId, registered.id);
+
+    // Demo mode permits the existing admin session only.
+    sessionUser = users[0].id;
+    sessionRole = 'admin';
+    process.env.MEMOLAB_DEMO_MODE = 'true';
+    assert.equal((await fetch(`${base}/api/notes`)).status, 200);
+
+    sessionUser = registered.id;
+    sessionRole = 'member';
+    assert.equal((await fetch(`${base}/api/notes`)).status, 403);
+
+    const demoSession = await (await fetch(`${base}/api/auth/me`)).json();
+    assert.equal(demoSession.demoEditorEnabled, true);
+    assert.equal(demoSession.authenticated, false);
+    assert.equal(demoSession.setupRequired, false);
+    assert.equal(demoSession.allowRegistration, false);
+
+    for (const [route, status] of [['login', 401], ['register', 403], ['setup', 403]] as const) {
+      const response = await fetch(`${base}/api/auth/${route}`, credentials);
+      assert.equal(response.status, status);
+    }
   } finally {
+    if (previousDemoMode === undefined) delete process.env.MEMOLAB_DEMO_MODE;
+    else process.env.MEMOLAB_DEMO_MODE = previousDemoMode;
+    if (previousRegistration === undefined) delete process.env.MEMOLAB_ALLOW_REGISTRATION;
+    else process.env.MEMOLAB_ALLOW_REGISTRATION = previousRegistration;
     pool.query = originalQuery;
+    pool.connect = originalConnect;
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
 });

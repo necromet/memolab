@@ -31,12 +31,13 @@ import { NoteHeadingMenu, NoteFontFamilyMenu, NoteFontSizeMenu, NoteAlignmentMen
 
 interface NoteInsertMenuProps {
   editor: Editor;
+  localOnly?: boolean;
   onImageUpload?: (file: File) => void;
   onImagePickerOpen?: () => void;
   onImagePickerCancel?: () => void;
   onOpenPageLink?: () => void;
   onInsertTable?: () => void;
-  onArtifactInsert: (kind: InsertKind) => void;
+  onArtifactInsert?: (kind: InsertKind) => void;
   onSavedViewInsert?: () => void;
   onCsvImport?: () => void;
   onMarkdownImport?: () => void;
@@ -459,6 +460,7 @@ function MoveToTabMenu({ editor, focusedBlockId }: { editor: Editor; focusedBloc
 
 export function NoteInsertMenu({
   editor,
+  localOnly = false,
   onImageUpload,
   onImagePickerOpen,
   onImagePickerCancel,
@@ -492,7 +494,7 @@ export function NoteInsertMenu({
     ] : []),
   ], [
     ...(onMarkdownImport ? [{ label: 'Import Markdown (.md)', Icon: Upload, run: onMarkdownImport }] : []),
-    { label: 'Insert page link', Icon: FileText, run: onOpenPageLink },
+    ...(onOpenPageLink ? [{ label: 'Insert page link', Icon: FileText, run: onOpenPageLink }] : []),
     { label: 'Code block', Icon: Code2, run: () => editor.chain().focus().toggleCodeBlock().run() },
     { label: 'Quote', Icon: Quote, run: () => editor.chain().focus().toggleBlockquote().run() },
     { label: 'Divider', Icon: Minus, run: () => editor.chain().focus().setHorizontalRule().run() },
@@ -505,7 +507,7 @@ export function NoteInsertMenu({
     { label: 'KPI / Big Value', Icon: Gauge, run: () => (editor.chain().focus() as any).insertKpiCell?.().run() },
     { label: 'Page Filter', Icon: Filter, run: () => (editor.chain().focus() as any).insertNoteFilter?.().run() },
   ], [
-    { label: 'Insert Image', Icon: ImageIcon, run: () => { onImagePickerOpen?.(); imageInputRef.current?.click(); } },
+    ...(!localOnly ? [{ label: 'Insert Image', Icon: ImageIcon, run: () => { onImagePickerOpen?.(); imageInputRef.current?.click(); } }] : []),
     { label: 'Insert image by URL', Icon: Link2, run: () => window.dispatchEvent(new CustomEvent('memolab:notes_insert_image_url')) },
     { label: 'Insert Video', Icon: Play, run: () => window.dispatchEvent(new CustomEvent('memolab:notes_insert_video')) },
   ]];
@@ -549,8 +551,8 @@ export function NoteInsertMenu({
             ))}
           </React.Fragment>
         ))}
-        <DropdownMenuSeparator />
-        {artifacts.map(([kind, label, Icon]) => (
+        {onArtifactInsert && <DropdownMenuSeparator />}
+        {onArtifactInsert && artifacts.map(([kind, label, Icon]) => (
           <DropdownMenuItem key={kind} onSelect={() => selectInsert(() => onArtifactInsert(kind))}>
             <Icon aria-hidden="true" /> {label}
           </DropdownMenuItem>

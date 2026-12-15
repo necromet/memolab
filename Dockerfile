@@ -25,6 +25,8 @@ COPY --from=base /app/node_modules ./node_modules
 COPY --from=base /app/packages ./packages
 COPY --from=base /app/server ./server
 COPY --from=base /app/lib ./lib
+COPY --from=base /app/components ./components
+COPY --from=base /app/tsconfig.json ./tsconfig.json
 COPY --from=base /app/skills ./skills
 COPY --from=base /app/dist ./dist
 

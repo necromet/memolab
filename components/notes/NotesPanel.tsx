@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { StickyNote, Plus, Globe, Star, Upload, Download } from 'lucide-react';
+import { StickyNote, Plus, Share2, Star, Upload, Download } from 'lucide-react';
 import { NoteKernelRegistry } from '../../lib/notes/wasm/noteKernelRegistry';
 import { NoteIconPicker } from './NoteIconPicker';
 import type { PortfolioDraft } from '../../lib/notes/portfolioDraft';
@@ -444,9 +444,9 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({ kernelRegistry, theme, h
               aria-haspopup="dialog"
               aria-busy={openingPublish}
             >
-              <Globe size={15} aria-hidden="true" />
+              <Share2 size={15} aria-hidden="true" />
               <span className="notes-portfolio-label flex items-center gap-2">
-                <span>Portfolio settings</span>
+                <span>Share memo</span>
                 <Badge
                   asChild
                   variant={selectedNote.isPublished && !selectedNote.hasUnpublishedChanges ? 'success' : 'secondary'}

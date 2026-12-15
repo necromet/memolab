@@ -32,9 +32,9 @@ const SLIDES: ShowcaseSlide[] = [
     id: 'editor',
     step: '01',
     tabLabel: 'Editor',
-    title: 'Structured prose, not plain markdown',
+    title: 'Write alongside your data',
     description:
-      'Build readable technical memos with wide bento columns, collapsible toggle cards, KaTeX math, Mermaid diagrams, and internal page links.',
+      'Put text and charts side by side. Add equations, diagrams, and links to the notes behind your analysis.',
     highlights: ['TipTap v3 wide layouts', 'KaTeX & Mermaid blocks', 'Markdown import & export'],
     icon: BookOpen,
   },
@@ -42,9 +42,9 @@ const SLIDES: ShowcaseSlide[] = [
     id: 'compute',
     step: '02',
     tabLabel: 'SQL & Python',
-    title: 'Local-first DuckDB and Pyodide',
+    title: 'Query files in your browser',
     description:
-      'Query local CSV, Parquet, JSON, and XLSX files in DuckDB-WASM and chain Python DataFrames in a CSP-isolated browser sandbox.',
+      'Read CSV, Parquet, JSON, and Excel files with DuckDB. Pass query results to Python for further analysis.',
     highlights: ['Reactive DAG execution', 'note.sql() & note.export()', 'Zero-server browser compute'],
     icon: Code2,
   },
@@ -62,9 +62,9 @@ const SLIDES: ShowcaseSlide[] = [
     id: 'publish',
     step: '04',
     tabLabel: 'Publish',
-    title: 'Share live, immutable snapshots',
+    title: 'Publish an interactive memo',
     description:
-      'Publish single memos or multi-page outlines to /p/:slug with reading typography controls, Markdown downloads, and live reader WASM execution.',
+      'Share a memo or a collection of pages with a link. Readers can run queries in their browser or download the Markdown.',
     highlights: ['Multi-page outlines', 'Reader font controls', 'Interactive reader queries'],
     icon: Globe,
   },
@@ -237,7 +237,7 @@ function PublishVisual() {
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-base-300">
         <div className="inline-flex items-center gap-2 font-mono text-xs text-primary">
           <Globe size={13} aria-hidden="true" />
-          <span>/p/q4-cohort-review</span>
+          <span>/p/alex/q4-cohort-review</span>
         </div>
         <span className="badge badge-success badge-soft badge-xs">Immutable snapshot</span>
       </div>

@@ -434,6 +434,9 @@ export default function FeaturesPage({ themeSettings }: FeaturesPageProps) {
               <span>{authenticated ? 'Open workspace' : 'Sign in'}</span>
               <ArrowRight size={14} className="ui-arrow-icon" aria-hidden="true" />
             </Link>
+            <Link to="/docs/guide" className="btn btn-outline btn-sm border-base-300">
+              Docs &amp; slash commands
+            </Link>
             <Link to="/docs" className="btn btn-outline btn-sm border-base-300">
               Quick Start guide
             </Link>

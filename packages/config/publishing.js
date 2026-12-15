@@ -40,8 +40,11 @@ export function defaultPublicOrigin() {
   return `http://localhost:${port}`;
 }
 
-export function portfolioEntryUrl(slug, origin = defaultPublicOrigin()) {
-  return new URL(`/p/${encodeURIComponent(slug)}`, origin).href;
+export function portfolioEntryUrl(slug, origin = defaultPublicOrigin(), username = '') {
+  const path = username
+    ? `/p/${encodeURIComponent(username)}/${encodeURIComponent(slug)}`
+    : `/p/${encodeURIComponent(slug)}`;
+  return new URL(path, origin).href;
 }
 
 export function portfolioEntryPath(entry) {
@@ -113,9 +116,15 @@ export function validatePortfolioMetadata(value = {}) {
 }
 
 export function isPublicPortfolioEntry(value) {
-  return !!value && typeof value === 'object' && ['project', 'article'].includes(value.kind)
-    && typeof value.id === 'string' && typeof value.title === 'string'
-    && (!value.canonicalPath || value.canonicalPath === `/p/${encodeURIComponent(value.slug)}`);
+  if (!value || typeof value !== 'object' || !['project', 'article'].includes(value.kind)
+    || typeof value.id !== 'string' || typeof value.title !== 'string') return false;
+  if (!value.canonicalPath) return true;
+  const legacyPath = `/p/${encodeURIComponent(value.slug)}`;
+  if (value.canonicalPath === legacyPath) return true;
+  if (value.author?.username) {
+    return value.canonicalPath === `/p/${encodeURIComponent(value.author.username)}/${encodeURIComponent(value.slug)}`;
+  }
+  return /^\/p\/[^/]+\/[^/]+$/.test(value.canonicalPath);
 }
 
 export function isListedPortfolioEntry(entry) {

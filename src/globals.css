@@ -14,18 +14,18 @@
   default: false;
   prefersdark: false;
   color-scheme: dark;
-  --color-base-100: oklch(19.5% 0.012 55);
-  --color-base-200: oklch(23.5% 0.015 55);
-  --color-base-300: oklch(33% 0.02 55);
-  --color-base-content: oklch(93.5% 0.012 72);
-  --color-primary: oklch(74% 0.115 58);
-  --color-primary-content: oklch(18% 0.02 52);
-  --color-secondary: oklch(74% 0.11 235);
-  --color-secondary-content: oklch(16% 0.02 235);
-  --color-accent: oklch(74% 0.11 165);
-  --color-accent-content: oklch(18% 0.03 165);
-  --color-neutral: oklch(27% 0.014 55);
-  --color-neutral-content: oklch(92% 0.01 72);
+  --color-base-100: #101016;
+  --color-base-200: #191922;
+  --color-base-300: #30303e;
+  --color-base-content: #f6f5ff;
+  --color-primary: #ac9aff;
+  --color-primary-content: #17132b;
+  --color-secondary: #7edbd1;
+  --color-secondary-content: #0f2422;
+  --color-accent: #7eb8ff;
+  --color-accent-content: #102033;
+  --color-neutral: #242430;
+  --color-neutral-content: #f6f5ff;
   --color-info: oklch(72% 0.14 238);
   --color-info-content: oklch(18% 0.03 238);
   --color-success: oklch(73% 0.14 152);
@@ -49,18 +49,18 @@
   default: false;
   prefersdark: false;
   color-scheme: light;
-  --color-base-100: oklch(98.8% 0.008 70);
-  --color-base-200: oklch(95.8% 0.012 68);
-  --color-base-300: oklch(86.5% 0.018 65);
-  --color-base-content: oklch(24% 0.025 50);
-  --color-primary: oklch(48% 0.095 53);
-  --color-primary-content: oklch(98.5% 0.008 70);
-  --color-secondary: oklch(50% 0.13 240);
-  --color-secondary-content: oklch(98% 0.01 240);
-  --color-accent: oklch(53% 0.11 168);
-  --color-accent-content: oklch(98% 0.01 168);
-  --color-neutral: oklch(27% 0.022 50);
-  --color-neutral-content: oklch(96% 0.008 70);
+  --color-base-100: #fdfdff;
+  --color-base-200: #f4f4fa;
+  --color-base-300: #dddde9;
+  --color-base-content: #1b1a2e;
+  --color-primary: #674bd8;
+  --color-primary-content: #ffffff;
+  --color-secondary: #167a84;
+  --color-secondary-content: #f7ffff;
+  --color-accent: #2d6cdf;
+  --color-accent-content: #ffffff;
+  --color-neutral: #25243b;
+  --color-neutral-content: #f8f8ff;
   --color-info: oklch(54% 0.14 238);
   --color-info-content: oklch(98% 0.01 238);
   --color-success: oklch(51% 0.13 152);
@@ -112,6 +112,11 @@
   --border: 1px;
   --depth: 0;
   --noise: 0;
+}
+
+.public-site {
+  --border-300: var(--color-base-300);
+  --depth: 0;
 }
 
 .notes-favorite[aria-pressed='true'] { color: var(--color-primary); background: color-mix(in oklab, var(--color-primary) 10%, transparent); }
