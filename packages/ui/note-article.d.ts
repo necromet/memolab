@@ -16,6 +16,9 @@ export function NoteArticleHeader(props: {
   readingMinutes: number;
   actions?: ReactNode;
   status?: string;
+  coverTransitionName?: string;
+  onCategoryClick?: (category: string) => void;
+  onTagClick?: (tag: string) => void;
 }): ReactNode;
 
 export function NoteArticleBody(props: {

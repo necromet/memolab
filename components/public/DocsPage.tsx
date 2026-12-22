@@ -13,6 +13,7 @@ import { formatDocumentTitle } from '@memolab/config';
 import { useAuth } from '../../hooks/useAuth';
 import type { useThemeSettings } from '../../hooks/useThemeSettings';
 import { MEMOLAB_BRAND_NAME } from '../../lib/brand';
+import { PUBLIC_SITE_FEATURES } from '../../lib/publicFeatures';
 import { PublicShell } from './PublicShell';
 import { CodeSnippetBlock } from './CodeSnippetBlock';
 import { MemolabSkillCard } from '../shared/MemolabSkill';
@@ -189,21 +190,23 @@ export default function DocsPage({ themeSettings }: DocsPageProps) {
                   </div>
                 )}
 
-                <div className="pt-1">
-                  <Link
-                    to={authenticated ? '/notes' : '/login'}
-                    className="btn btn-primary btn-xs gap-1.5"
-                  >
-                    <span>
-                      {authenticated
-                        ? 'Open workspace'
-                        : setupRequired
-                          ? 'Create admin account'
-                          : 'Sign in'}
-                    </span>
-                    <ArrowRight size={12} aria-hidden="true" />
-                  </Link>
-                </div>
+                {PUBLIC_SITE_FEATURES.showAuthLinks && (
+                  <div className="pt-1">
+                    <Link
+                      to={authenticated ? '/notes' : '/login'}
+                      className="btn btn-primary btn-xs gap-1.5"
+                    >
+                      <span>
+                        {authenticated
+                          ? 'Open workspace'
+                          : setupRequired
+                            ? 'Create admin account'
+                            : 'Sign in'}
+                      </span>
+                      <ArrowRight size={12} aria-hidden="true" />
+                    </Link>
+                  </div>
+                )}
               </div>
             </div>
           </div>

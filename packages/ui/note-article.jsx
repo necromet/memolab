@@ -1,13 +1,24 @@
 import React from 'react';
-import { PORTFOLIO_RESOURCE_LABELS } from '@memolab/config';
-import { FiArrowUpRight, FiCalendar, FiClock } from 'react-icons/fi';
+import { PORTFOLIO_CATEGORIES, PORTFOLIO_RESOURCE_LABELS } from '@memolab/config';
+import { FiArrowUpRight, FiCalendar, FiClock, FiFolder } from 'react-icons/fi';
 import { LinkDestinationIcon, TechnologyIcon } from './identity-icons.jsx';
 import { NoteDocument, NoteImage, safeNoteUrl } from './note-document.jsx';
 import { NoteIcon } from './note-icons.jsx';
 
-export function NoteArticleHeader({ page, readingMinutes, actions, status }) {
+export function NoteArticleHeader({
+  page,
+  readingMinutes,
+  actions,
+  status,
+  coverTransitionName,
+  onCategoryClick,
+  onTagClick,
+}) {
   const tags = [...new Set([...(page.languages || []), ...(page.technologies || []), ...(page.tags || [])]
     .map(tag => tag.trim()).filter(Boolean))];
+  const categoryLabel = page.category && Object.hasOwn(PORTFOLIO_CATEGORIES, page.category)
+    ? PORTFOLIO_CATEGORIES[page.category]
+    : null;
   const specifications = [['Role', page.role], ['Period', page.period], ['Status', page.status]]
     .filter(([, value]) => value?.trim());
   const links = [
@@ -20,16 +31,63 @@ export function NoteArticleHeader({ page, readingMinutes, actions, status }) {
   const publishedDate = date && Number.isFinite(date.getTime()) ? date : null;
 
   return <header className="article-header">
-    {page.coverUrl && <div className="article-cover-frame"><NoteImage src={page.coverUrl} alt="" className="article-cover" /></div>}
-    <div className="article-heading">
+    {page.coverUrl && (
+      <div
+        className="article-cover-frame"
+        style={coverTransitionName ? { viewTransitionName: coverTransitionName } : undefined}
+      >
+        <NoteImage src={page.coverUrl} alt="" className="article-cover" />
+      </div>
+    )}
+    <div
+      className="article-heading"
+      style={!page.coverUrl && coverTransitionName ? { viewTransitionName: coverTransitionName } : undefined}
+    >
       <span className="article-emblem" aria-hidden="true">
         <NoteIcon icon={page.icon || 'FileText'} size={24} style={{ color: page.iconColor || 'var(--neon-color)' }} />
       </span>
       <h1 className="article-title">{page.title || 'Untitled'}</h1>
     </div>
     {page.summary?.trim() && <p className="article-summary">{page.summary.trim()}</p>}
-    {tags.length > 0 && <ul className="article-tags" role="list" aria-label="Technologies and tags">
-      {tags.map(tag => <li key={tag}><TechnologyIcon name={tag} size={15} />{tag}</li>)}
+    {(categoryLabel || tags.length > 0) && <ul className="article-tags" role="list" aria-label="Category, technologies and tags">
+      {categoryLabel && (
+        <li key={`cat-${page.category}`} className="article-category-chip">
+          {onCategoryClick ? (
+            <button
+              type="button"
+              className="article-tag-button"
+              onClick={() => onCategoryClick(page.category)}
+            >
+              <FiFolder size={14} aria-hidden="true" />
+              <span>{categoryLabel}</span>
+            </button>
+          ) : (
+            <>
+              <FiFolder size={14} aria-hidden="true" />
+              <span>{categoryLabel}</span>
+            </>
+          )}
+        </li>
+      )}
+      {tags.map(tag => (
+        <li key={tag}>
+          {onTagClick ? (
+            <button
+              type="button"
+              className="article-tag-button"
+              onClick={() => onTagClick(tag)}
+            >
+              <TechnologyIcon name={tag} size={15} />
+              <span>{tag}</span>
+            </button>
+          ) : (
+            <>
+              <TechnologyIcon name={tag} size={15} />
+              {tag}
+            </>
+          )}
+        </li>
+      ))}
     </ul>}
     {specifications.length > 0 && <dl className="article-specifications">
       {specifications.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value.trim()}</dd></div>)}

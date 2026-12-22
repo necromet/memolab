@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pm-hero-art" viewBox="0 -14 520 398" fill="none" role="img" aria-labelledby="pm-hero-title">
+  <title id="pm-hero-title">Stacked analytical memo sheets with a rising chart and orbiting share and query cards</title>
+  <style>
+    .pm-hero-art {
+      --pm-ink: #674bd8;
+      --pm-paper: var(--bg-primary, #ffffff);
+      --pm-edge: var(--bg-secondary, #f4f4fa);
+      color: var(--primary-color, var(--pm-ink));
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    @media (prefers-color-scheme: dark) {
+      .pm-hero-art {
+        --pm-ink: #ac9aff;
+        --pm-paper: var(--bg-primary, #101016);
+        --pm-edge: var(--bg-secondary, #191922);
+      }
+    }
+    .pm-hero-orbit { animation: pm-hero-orbit 6s linear infinite; }
+    .pm-hero-sheet { animation: pm-hero-float 4s ease-in-out infinite; }
+    .pm-hero-sat { animation: pm-hero-sat-float 3.4s ease-in-out infinite; }
+    .pm-hero-col { animation: pm-hero-measure 3.5s ease-in-out infinite; }
+    .pm-hero-trace { stroke-dasharray: 1; animation: pm-hero-trace 1.15s ease-in-out; }
+    @keyframes pm-hero-orbit { to { stroke-dashoffset: -52; } }
+    @keyframes pm-hero-float { 50% { transform: translateY(-9px); } }
+    @keyframes pm-hero-sat-float { 50% { transform: translateY(-11px); } }
+    @keyframes pm-hero-measure { 50% { transform: scaleY(.56); } }
+    @keyframes pm-hero-trace { from { stroke-dashoffset: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .pm-hero-art, .pm-hero-art * { animation: none !important; }
+    }
+  </style>
+  <defs>
+    <path id="pm-hero-sheet" d="M126 1Q117-4 126-9L252-72Q262-77 272-72L398-9Q407-4 398 1L272 64Q262 69 252 64Z"/>
+    <path id="pm-hero-star" fill="currentColor" d="M0-14Q1-1 13 0Q1 1 0 14Q-1 1-13 0Q-1-1 0-14Z"/>
+    <linearGradient id="pm-hero-bar-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".95"/>
+      <stop offset="1" stop-color="currentColor" stop-opacity=".55"/>
+    </linearGradient>
+    <path id="pm-hero-bar-cap" d="M-13 0 0-6.5 13 0 0 6.5Z" fill="var(--pm-edge)"/>
+  </defs>
+
+  <ellipse cx="262" cy="340" rx="156" ry="26" fill="currentColor" opacity=".07"/>
+
+  <g stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Orbiting link trails behind stacked sheets -->
+    <ellipse class="pm-hero-orbit" cx="260" cy="196" rx="226" ry="86" transform="rotate(-18 260 196)" stroke-width="1.8" stroke-dasharray="4 9" opacity=".46"/>
+    <path class="pm-hero-orbit" d="M68 128C136 122 222 152 314 198S456 278 446 298" stroke-width="1.8" stroke-dasharray="4 9" opacity=".44"/>
+
+    <!-- Bottom isometric memo sheet: prose & metadata lines -->
+    <g transform="translate(0 286)">
+      <g class="pm-hero-sheet" style="animation-delay:0s">
+        <use href="#pm-hero-sheet" y="9" fill="var(--pm-paper)"/>
+        <use href="#pm-hero-sheet" y="9" fill="currentColor" fill-opacity=".24"/>
+        <use href="#pm-hero-sheet" fill="var(--pm-paper)"/>
+        <path d="M168 2l86 43m-62-53 86 43m24-12 42-21m-62 12 42-21" opacity=".62" stroke-width="2.8"/>
+      </g>
+    </g>
+
+    <!-- Middle isometric memo sheet: SQL / Python execution layer -->
+    <g transform="translate(0 226)">
+      <g class="pm-hero-sheet" style="animation-delay:-0.65s">
+        <use href="#pm-hero-sheet" y="9" fill="var(--pm-paper)"/>
+        <use href="#pm-hero-sheet" y="9" fill="currentColor" fill-opacity=".24"/>
+        <use href="#pm-hero-sheet" fill="var(--pm-paper)"/>
+        <path class="pm-hero-trace" pathLength="1" d="M206-8l-28 4 7 13m47-10-26 24m44-9 6 13-28 3m59-12 44-22" stroke-width="4.5"/>
+      </g>
+    </g>
+
+    <!-- Top isometric memo sheet: live rising BI columns -->
+    <g transform="translate(0 166)">
+      <g class="pm-hero-sheet" style="animation-delay:-1.3s">
+        <use href="#pm-hero-sheet" y="9" fill="var(--pm-paper)"/>
+        <use href="#pm-hero-sheet" y="9" fill="currentColor" fill-opacity=".24"/>
+        <use href="#pm-hero-sheet" fill="var(--pm-paper)"/>
+        <path d="M168-2l84 42 100-50" opacity=".72"/>
+
+        <g transform="translate(221 12)">
+          <g class="pm-hero-col" style="animation-delay:0s">
+            <path d="M-13 0v-32l13 6.5v32Z" fill="url(#pm-hero-bar-fill)"/>
+            <path d="M0 6.5v-32l13-6.5v32Z" fill="var(--pm-paper)"/>
+            <use href="#pm-hero-bar-cap" y="-32"/>
+          </g>
+        </g>
+        <g transform="translate(251 -3)">
+          <g class="pm-hero-col" style="animation-delay:-0.55s">
+            <path d="M-13 0v-62l13 6.5v62Z" fill="url(#pm-hero-bar-fill)"/>
+            <path d="M0 6.5v-62l13-6.5v62Z" fill="var(--pm-paper)"/>
+            <use href="#pm-hero-bar-cap" y="-62"/>
+          </g>
+        </g>
+        <g transform="translate(281 -18)">
+          <g class="pm-hero-col" style="animation-delay:-1.1s">
+            <path d="M-13 0v-44l13 6.5v44Z" fill="url(#pm-hero-bar-fill)"/>
+            <path d="M0 6.5v-44l13-6.5v44Z" fill="var(--pm-paper)"/>
+            <use href="#pm-hero-bar-cap" y="-44"/>
+          </g>
+        </g>
+        <g transform="translate(311 -33)">
+          <g class="pm-hero-col" style="animation-delay:-1.65s">
+            <path d="M-13 0v-84l13 6.5v84Z" fill="url(#pm-hero-bar-fill)"/>
+            <path d="M0 6.5v-84l13-6.5v84Z" fill="var(--pm-paper)"/>
+            <use href="#pm-hero-bar-cap" y="-84"/>
+          </g>
+        </g>
+      </g>
+    </g>
+
+    <!-- Left floating satellite: query notebook card -->
+    <g class="pm-hero-sat" style="animation-delay:-1.5s">
+      <g transform="translate(86 116) rotate(-12)" stroke-width="2.8">
+        <rect x="-41" y="-33" width="88" height="72" rx="10" fill="var(--pm-edge)"/>
+        <rect x="-46" y="-38" width="88" height="72" rx="10" fill="var(--pm-paper)"/>
+        <path d="M-46-21h88v-7q0-10-10-10h-68q-10 0-10 10Z" fill="currentColor" fill-opacity=".16"/>
+        <path d="M-34-29h.1m9 0h.1m9 0h.1" stroke-width="4.5"/>
+        <path class="pm-hero-trace" pathLength="1" d="M-28-6h48M-28 8h34M-28 21h42"/>
+      </g>
+    </g>
+
+    <!-- Right floating satellite: public share link card -->
+    <g class="pm-hero-sat">
+      <g transform="translate(434 110) rotate(13)" stroke-width="2.8">
+        <rect x="-42" y="-32" width="88" height="66" rx="11" fill="var(--pm-edge)"/>
+        <rect x="-47" y="-37" width="88" height="66" rx="11" fill="var(--pm-paper)"/>
+        <path d="M-16-4h-8a11 11 0 0 1 0-22h8m10 22h8a11 11 0 0 0 0-22h-8m-14 11h20" stroke-width="3.2"/>
+        <path d="M-28 14h48" opacity=".55" stroke-width="2.8"/>
+      </g>
+    </g>
+
+    <!-- Vertical dotted guide rails -->
+    <path class="pm-hero-orbit" d="M84 188v74m356-74v74" stroke-width="1.8" stroke-dasharray="2 11" opacity=".5"/>
+
+    <!-- Accent dots & hollow circles -->
+    <g stroke-width="2.8">
+      <circle cx="174" cy="40" r="5"/>
+      <circle cx="446" cy="284" r="6"/>
+      <circle cx="52" cy="248" r="4" fill="currentColor"/>
+      <circle cx="384" cy="42" r="4" fill="currentColor"/>
+    </g>
+  </g>
+
+  <use href="#pm-hero-star" x="152" y="76"/>
+  <use href="#pm-hero-star" x="358" y="88"/>
+  <use href="#pm-hero-star" x="78" y="314"/>
+  <use href="#pm-hero-star" x="454" y="218"/>
+</svg>

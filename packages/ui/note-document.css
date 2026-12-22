@@ -2311,7 +2311,10 @@ iframe.note-video { height: auto; }
   font-size: var(--note-unit, 18px);
   margin-bottom: clamp(20px, 4vw, 36px);
   font-family: var(--note-article-heading-font);
-  animation: note-article-enter 130ms ease-out;
+}
+
+.article-cover-frame {
+  animation: note-article-enter 200ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) 0ms backwards;
 }
 
 .article-heading {
@@ -2319,6 +2322,7 @@ iframe.note-video { height: auto; }
   align-items: flex-start;
   gap: 12px;
   font-size: clamp(2rem, 5vw, 3.25rem);
+  animation: note-article-enter 200ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) 35ms backwards;
 }
 
 .article-emblem {
@@ -2364,6 +2368,7 @@ iframe.note-video { height: auto; }
   text-wrap: pretty;
   overflow-wrap: break-word;
   word-break: normal;
+  animation: note-article-enter 200ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) 70ms backwards;
 }
 
 .article-title, .article-reproducibility h2 { font-family: var(--note-reading-font, var(--note-article-heading-font)); }
@@ -2375,6 +2380,7 @@ iframe.note-video { height: auto; }
   flex-wrap: wrap;
   gap: 6px 16px;
   font-size: var(--memolab-text-label);
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--text-200);
 }
 
@@ -2392,6 +2398,7 @@ iframe.note-video { height: auto; }
   gap: 8px;
   margin-top: 20px;
   list-style: none;
+  animation: note-article-enter 200ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) 105ms backwards;
 }
 
 .article-tags li {
@@ -2431,6 +2438,7 @@ iframe.note-video { height: auto; }
   margin-top: 16px;
   border-bottom: 1px solid var(--border-200);
   padding-bottom: 10px;
+  animation: note-article-enter 200ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) 140ms backwards;
 }
 
 .article-resources, .article-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -2493,7 +2501,12 @@ iframe.note-video { height: auto; }
 @keyframes note-article-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .article-header { animation: none; }
+  .article-header,
+  .article-cover-frame,
+  .article-heading,
+  .article-summary,
+  .article-tags,
+  .article-toolbar { animation: none; }
   .article-action, .article-resource, .note-cell-run-btn, .note-cell-action-btn, .note-dataset-segments button { transition: none; }
   .article-action:active:not(:disabled), .article-resource:active, .note-cell-run-btn:active:not(:disabled), .note-cell-action-btn:active:not(:disabled) { transform: none; }
 }

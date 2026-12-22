@@ -23,6 +23,7 @@ test('note images require Notes access; published images require an accepted ref
       return { rows: params[0] === noteId && params[1] === imageId && (!sql.includes('n.is_published=TRUE') || published) ? [{ id: imageId, note_id: noteId, mime_type: 'image/png', image_data: bytes, is_published: published, snapshot_json: { id: noteId, blocks: document() } }] : [] };
     }
     if (sql.includes('FROM note_publications')) return { rows: published && (!params?.length || params[0] === noteId) ? [{ note_id: noteId, snapshot_json: { id: noteId, title: 'Images', slug: noteId, canonicalPath: `/projects/${noteId}`, blocks: document() } }] : [] };
+    if (sql.includes('FROM note_stars')) return { rows: [] };
     throw new Error(`Unexpected query ${sql}`);
   }) as any;
   const app = express();

@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pm-empty-art" viewBox="0 -10 400 320" fill="none" role="img" aria-labelledby="pm-empty-title">
+  <title id="pm-empty-title">A floating magnifying lens sweeping across three quiet memo cards</title>
+  <style>
+    .pm-empty-art {
+      --pm-ink: #674bd8;
+      --pm-paper: var(--bg-primary, #ffffff);
+      --pm-edge: var(--bg-secondary, #f4f4fa);
+      color: var(--primary-color, var(--pm-ink));
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    @media (prefers-color-scheme: dark) {
+      .pm-empty-art {
+        --pm-ink: #ac9aff;
+        --pm-paper: var(--bg-primary, #101016);
+        --pm-edge: var(--bg-secondary, #191922);
+      }
+    }
+    .pm-empty-orbit { animation: pm-empty-orbit 6s linear infinite; }
+    .pm-empty-lens { animation: pm-empty-sweep 4.2s ease-in-out infinite; }
+    .pm-empty-card { animation: pm-empty-bob 3.6s ease-in-out infinite; }
+    @keyframes pm-empty-orbit { to { stroke-dashoffset: -52; } }
+    @keyframes pm-empty-sweep {
+      0%, 100% { transform: translate(-18px, 4px) rotate(-4deg); }
+      50% { transform: translate(22px, -8px) rotate(5deg); }
+    }
+    @keyframes pm-empty-bob { 50% { transform: translateY(-7px); } }
+    @media (prefers-reduced-motion: reduce) {
+      .pm-empty-art, .pm-empty-art * { animation: none !important; }
+    }
+  </style>
+  <defs>
+    <path id="pm-empty-star" fill="currentColor" d="M0-12Q1-1 11 0Q1 1 0 12Q-1 1-11 0Q-1-1 0-12Z"/>
+  </defs>
+
+  <ellipse cx="200" cy="274" rx="134" ry="13" fill="currentColor" opacity=".08"/>
+
+  <g stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse class="pm-empty-orbit" cx="200" cy="158" rx="170" ry="64" transform="rotate(-10 200 158)" stroke-width="1.8" stroke-dasharray="4 9" opacity=".42"/>
+
+    <!-- Left quiet memo card -->
+    <g transform="translate(108 168) rotate(-10)">
+      <g class="pm-empty-card" style="animation-delay:-1.2s">
+        <rect x="-42" y="-54" width="84" height="108" rx="11" fill="var(--pm-edge)"/>
+        <rect x="-42" y="-54" width="84" height="108" rx="11" fill="currentColor" fill-opacity=".12" stroke="none"/>
+        <rect x="-46" y="-58" width="84" height="108" rx="11" fill="var(--pm-paper)"/>
+        <path d="M-28-30h40M-28-14h48M-28 2h30" opacity=".48" stroke-width="2.8"/>
+      </g>
+    </g>
+
+    <!-- Right quiet memo card -->
+    <g transform="translate(292 168) rotate(10)">
+      <g class="pm-empty-card" style="animation-delay:-2.1s">
+        <rect x="-38" y="-54" width="84" height="108" rx="11" fill="var(--pm-edge)"/>
+        <rect x="-38" y="-54" width="84" height="108" rx="11" fill="currentColor" fill-opacity=".12" stroke="none"/>
+        <rect x="-42" y="-58" width="84" height="108" rx="11" fill="var(--pm-paper)"/>
+        <path d="M-24-30h38M-24-14h46M-24 2h28" opacity=".48" stroke-width="2.8"/>
+      </g>
+    </g>
+
+    <!-- Center focus memo card -->
+    <g transform="translate(200 154)">
+      <g class="pm-empty-card" style="animation-delay:0s">
+        <rect x="-48" y="-66" width="96" height="132" rx="13" fill="var(--pm-edge)"/>
+        <rect x="-48" y="-66" width="96" height="132" rx="13" fill="currentColor" fill-opacity=".16" stroke="none"/>
+        <rect x="-53" y="-71" width="96" height="132" rx="13" fill="var(--pm-paper)"/>
+        <rect x="-35" y="-51" width="60" height="32" rx="6" fill="currentColor" fill-opacity=".12" stroke-width="2.4" stroke-dasharray="5 5"/>
+        <path d="M-35-2h58M-35 14h44M-35 30h30" opacity=".6" stroke-width="2.8"/>
+      </g>
+    </g>
+
+    <!-- Sweeping magnifying lens -->
+    <g transform="translate(216 144)">
+      <g class="pm-empty-lens">
+        <path d="M29 29l36 36" stroke-width="11"/>
+        <path d="M29 29l36 36" stroke="var(--primary-foreground, var(--pm-paper))" stroke-width="3.6"/>
+        <circle cx="0" cy="0" r="40" fill="var(--pm-paper)" stroke-width="3.5"/>
+        <circle cx="0" cy="0" r="32" fill="currentColor" fill-opacity=".14" stroke-width="2.2"/>
+        <path d="M-16-14a22 22 0 0 1 20-7" stroke-width="2.8" opacity=".65"/>
+      </g>
+    </g>
+
+    <g stroke-width="2.8">
+      <circle cx="62" cy="96" r="5"/>
+      <circle cx="342" cy="108" r="4" fill="currentColor"/>
+      <circle cx="328" cy="244" r="5"/>
+    </g>
+  </g>
+
+  <use href="#pm-empty-star" x="116" y="42"/>
+  <use href="#pm-empty-star" x="314" y="54"/>
+  <use href="#pm-empty-star" x="58" y="230"/>
+</svg>

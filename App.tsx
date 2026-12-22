@@ -5,6 +5,7 @@ import { Download, Menu, PanelLeft } from 'lucide-react';
 import { useAuth } from './hooks/useAuth';
 import { useThemeSettings } from './hooks/useThemeSettings';
 import { useLabDocumentTitle } from './hooks/useLabDocumentTitle';
+import { PUBLIC_SITE_FEATURES } from './lib/publicFeatures';
 import { NoteKernelRegistry } from './lib/notes/wasm/noteKernelRegistry';
 import { AppLoadingScreen } from './components/shared/AppLoadingScreen';
 import { MemolabSkillDialog } from './components/shared/MemolabSkill';
@@ -25,6 +26,7 @@ const DocsPage = lazy(() => import('./components/public/DocsPage'));
 const FeatureDocsPage = lazy(() => import('./components/public/FeatureDocsPage'));
 const LoginPage = lazy(() => import('./components/auth/LoginPage'));
 const SettingsPage = lazy(() => import('./components/settings/SettingsPage'));
+const PublicIndexPage = lazy(() => import('./components/public/PublicIndexPage'));
 const PublicReaderPage = lazy(() => import('./components/public/PublicReaderPage'));
 const StoragePanel = lazy(() => import('./components/storage/StoragePanel'));
 const StorageSharePage = lazy(() => import('./components/storage/StorageSharePage'));
@@ -262,7 +264,16 @@ export default function App() {
         <Route path="/login" element={<LoginPage key="login" themeSettings={themeSettings} />} />
         <Route path="/register" element={<LoginPage key="register" mode="register" themeSettings={themeSettings} />} />
         <Route path="/demo" element={<DemoEditorPage themeSettings={themeSettings} />} />
-        <Route path="/p" element={<Navigate to="/" replace />} />
+        <Route
+          path="/p"
+          element={
+            PUBLIC_SITE_FEATURES.showPublicMemos ? (
+              <PublicIndexPage themeSettings={themeSettings} />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
+        />
         <Route path="/p/:username/:slug/linked/:linkedId" element={<PublicReaderPage themeSettings={themeSettings} />} />
         <Route path="/p/:username/:slug" element={<PublicReaderPage themeSettings={themeSettings} />} />
         <Route path="/p/:slug/linked/:linkedId" element={<PublicReaderPage themeSettings={themeSettings} />} />

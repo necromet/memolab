@@ -15,6 +15,7 @@ import { NoteArticleBody, NoteArticleHeader } from '@memolab/ui/note-article';
 import { NoteImage } from '@memolab/ui/note-document';
 import { getNoteDocument, getNoteDocumentInfo } from '@memolab/ui/note-document-data';
 import { PortfolioTechnologyPicker } from './PortfolioTechnologyPicker';
+import { MemoTaxonomyBar } from './MemoTaxonomyBar';
 import { getNoteLinkedPublication, getNoteProjectOutline, uploadNoteImage } from '../../services/apiDatabaseAdapter';
 import { useAuth } from '../../hooks/useAuth';
 import type { Note, NoteSummary, NoteLinkedPublicationReview, NoteLinkedPublicationSelection, NoteProjectOutline } from '../../types';
@@ -425,6 +426,25 @@ export const NotePublishModal: React.FC<Props> = ({ isOpen, onClose, note, notes
               <label htmlFor={`${id}-summary`}>Summary <span>optional</span></label>
               <Textarea id={`${id}-summary`} rows={3} value={summary} onChange={event => setSummary(event.target.value)} placeholder="What should readers know about this memo?" className="note-publish-input note-publish-summary" />
             </div>
+            <div className="note-publish-field">
+              <label>Category &amp; tags <span>helps readers browse and search</span></label>
+              <MemoTaxonomyBar
+                category={metadata.category}
+                tags={metadata.tags}
+                disabled={busy}
+                className="mt-0"
+                onChange={({ category, tags }) => {
+                  setMetadata(previous => {
+                    const next = { ...previous };
+                    if (category) next.category = category;
+                    else delete next.category;
+                    if (tags.length > 0) next.tags = tags;
+                    else delete next.tags;
+                    return next;
+                  });
+                }}
+              />
+            </div>
             <details className="note-publish-disclosure">
               <summary><span className="note-publish-disclosure-icon"><ImagePlus size={16} /></span><span><strong>Cover image</strong><small>Add an image or animated GIF</small></span><ChevronDown size={16} /></summary>
               <div className="note-publish-disclosure-body">
@@ -451,17 +471,12 @@ export const NotePublishModal: React.FC<Props> = ({ isOpen, onClose, note, notes
           <details className="note-publish-disclosure">
             <summary>
               <span className="note-publish-disclosure-icon"><Tags size={16} /></span>
-              <span><strong>Tags and links</strong><small>Technologies, GitHub and live demo</small></span>
+              <span><strong>Technologies and links</strong><small>Stack badges, GitHub and live demo</small></span>
               <ChevronDown size={16} />
             </summary>
             <div className="note-publish-disclosure-body">
               <PortfolioTechnologyPicker languages={metadata.languages} technologies={metadata.technologies} disabled={busy} dialogSurface={dialogSurface}
                 onChange={updates => setMetadata(previous => ({ ...previous, ...updates }))} />
-              <div className="note-publish-field">
-                <label htmlFor={`${id}-tags`}>Tags <span>optional</span></label>
-                <Input id={`${id}-tags`} aria-label="Tags" value={(metadata.tags || []).join(', ')} onChange={event => setMeta('tags', event.target.value.split(',').map(tag => tag.trimStart()))} placeholder="AI, Data science, Design" className="note-publish-input" />
-                <p className="note-publish-hint">Separate tags with commas.</p>
-              </div>
               <div className="note-publish-grid">
                 <div className="note-publish-field"><label htmlFor={`${id}-github`}>GitHub URL</label><Input id={`${id}-github`} aria-label="GitHub URL" value={metadata.githubLink || ''} onChange={event => setMeta('githubLink', event.target.value)} placeholder="https://github.com/…" className="note-publish-input" /></div>
                 <div className="note-publish-field"><label htmlFor={`${id}-demo`}>Live demo URL</label><Input id={`${id}-demo`} aria-label="Live demo URL" value={metadata.demoUrl || ''} onChange={event => setMeta('demoUrl', event.target.value)} placeholder="https://…" className="note-publish-input" /></div>
@@ -469,12 +484,8 @@ export const NotePublishModal: React.FC<Props> = ({ isOpen, onClose, note, notes
             </div>
           </details>
           <details className="note-publish-disclosure">
-            <summary><span className="note-publish-disclosure-icon"><Folder size={16} /></span><span><strong>Resources and project details</strong><small>Category, resources and reproducibility</small></span><ChevronDown size={16} /></summary>
+            <summary><span className="note-publish-disclosure-icon"><Folder size={16} /></span><span><strong>Resources and project details</strong><small>Links, reproducibility and role metadata</small></span><ChevronDown size={16} /></summary>
             <div className="note-publish-disclosure-body">
-              <div className="note-publish-field">
-                <label htmlFor={`${id}-category`}>Category</label>
-                <select id={`${id}-category`} className="note-publish-input" value={metadata.category || ''} onChange={event => setMeta('category', (event.target.value || undefined) as PortfolioMetadata['category'])}><option value="">None</option>{Object.entries(PORTFOLIO_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
-              </div>
               <div className="note-publish-grid">{Object.entries(PORTFOLIO_RESOURCE_LABELS).map(([type, label]) => <div key={type} className="note-publish-field">
                 <label htmlFor={`${id}-resource-${type}`}>{label} URL</label>
                 <Input type="url" maxLength={2000} className="note-publish-input" id={`${id}-resource-${type}`} value={metadata.resources?.find(item => item.type === type)?.url || ''}

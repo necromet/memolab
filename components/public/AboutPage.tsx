@@ -5,6 +5,7 @@ import { formatDocumentTitle } from '@memolab/config';
 import { useAuth } from '../../hooks/useAuth';
 import type { useThemeSettings } from '../../hooks/useThemeSettings';
 import { MEMOLAB_BRAND_NAME } from '../../lib/brand';
+import { PUBLIC_SITE_FEATURES } from '../../lib/publicFeatures';
 import { PublicShell } from './PublicShell';
 
 interface AboutPageProps {
@@ -208,9 +209,15 @@ export default function AboutPage({ themeSettings }: AboutPageProps) {
       <section className="bg-base-100">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <h2 className="text-xl font-bold tracking-tight">Explore the docs or jump into your workspace</h2>
+            <h2 className="text-xl font-bold tracking-tight">
+              {PUBLIC_SITE_FEATURES.showAuthLinks
+                ? 'Explore the docs or jump into your workspace'
+                : 'Explore the docs and features'}
+            </h2>
             <p className="text-sm text-base-content/75">
-              See environment configuration, Docker Compose details, or published examples.
+              {PUBLIC_SITE_FEATURES.showPublicMemos
+                ? 'See environment configuration, Docker Compose details, or published examples.'
+                : 'See environment configuration, Docker Compose details, and full feature documentation.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
@@ -218,9 +225,19 @@ export default function AboutPage({ themeSettings }: AboutPageProps) {
               <span>Quick Start guide</span>
               <ArrowRight size={14} className="ui-arrow-icon" aria-hidden="true" />
             </Link>
-            <Link to={authenticated ? '/notes' : '/p'} className="btn btn-outline btn-sm border-base-300">
-              {authenticated ? 'Open workspace' : 'Browse Public Memos'}
-            </Link>
+            {PUBLIC_SITE_FEATURES.showAuthLinks && authenticated ? (
+              <Link to="/notes" className="btn btn-outline btn-sm border-base-300">
+                Open workspace
+              </Link>
+            ) : PUBLIC_SITE_FEATURES.showPublicMemos ? (
+              <Link to="/p" className="btn btn-outline btn-sm border-base-300">
+                Browse Public Memos
+              </Link>
+            ) : (
+              <Link to="/docs/guide" className="btn btn-outline btn-sm border-base-300">
+                Documentation
+              </Link>
+            )}
           </div>
         </div>
       </section>

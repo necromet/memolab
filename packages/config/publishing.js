@@ -3,6 +3,12 @@ export const PORTFOLIO_CATEGORIES = Object.freeze({
   'data-engineering': 'Data engineering',
   'machine-learning': 'Machine learning',
   software: 'Software',
+  research: 'Research',
+  finance: 'Finance',
+  product: 'Product',
+  guides: 'Guides',
+  design: 'Design',
+  general: 'General',
 });
 
 export const PORTFOLIO_RESOURCE_LABELS = Object.freeze({

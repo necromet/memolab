@@ -6,6 +6,7 @@ import { formatDocumentTitle } from '@memolab/config';
 import { useAuth } from '../../hooks/useAuth';
 import type { useThemeSettings } from '../../hooks/useThemeSettings';
 import { MEMOLAB_BRAND_NAME } from '../../lib/brand';
+import { PUBLIC_SITE_FEATURES } from '../../lib/publicFeatures';
 import { PublicShell } from './PublicShell';
 import { LiveMemoArt } from './LiveMemoArt';
 import styles from './PublicSite.module.css';
@@ -38,10 +39,10 @@ export default function HomePage({ themeSettings }: HomePageProps) {
   }, []);
 
   const canRegister = allowRegistration || oauthSignupAllowed;
-  const [primaryHref, primaryLabel] = authenticated ? ['/notes', 'Open workspace']
+  const [primaryHref, primaryLabel] = PUBLIC_SITE_FEATURES.showAuthLinks && authenticated ? ['/notes', 'Open workspace']
     : demoEditorEnabled ? ['/demo', 'Try the editor']
-    : setupRequired ? ['/register', 'Set up admin']
-    : canRegister ? ['/register', 'Get started']
+    : PUBLIC_SITE_FEATURES.showAuthLinks && setupRequired ? ['/register', 'Set up admin']
+    : PUBLIC_SITE_FEATURES.showAuthLinks && canRegister ? ['/register', 'Get started']
     : ['/docs', 'Quick start'];
 
   const revealInitial = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 };

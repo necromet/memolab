@@ -18,6 +18,7 @@ import { formatDocumentTitle } from '@memolab/config';
 import { useAuth } from '../../hooks/useAuth';
 import type { useThemeSettings } from '../../hooks/useThemeSettings';
 import { MEMOLAB_BRAND_NAME } from '../../lib/brand';
+import { PUBLIC_SITE_FEATURES } from '../../lib/publicFeatures';
 import { PublicShell } from './PublicShell';
 import { MEMOLAB_SKILL_ZIP_URL } from '../shared/MemolabSkill';
 import { cn } from '../../lib/utils';
@@ -426,20 +427,36 @@ export default function FeaturesPage({ themeSettings }: FeaturesPageProps) {
           <div className="space-y-1">
             <h2 className="text-xl font-bold tracking-tight">Ready to launch your instance?</h2>
             <p className="text-sm text-base-content/75">
-              Follow the Docker Compose or local Node.js guide, or open the workspace directly.
+              {PUBLIC_SITE_FEATURES.showAuthLinks
+                ? 'Follow the Docker Compose or local Node.js guide, or open the workspace directly.'
+                : 'Follow the Docker Compose or local Node.js guide to self-host your own instance.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
-            <Link to={authenticated ? '/notes' : '/login'} className="ui-arrow-nudge btn btn-primary btn-sm gap-1.5">
-              <span>{authenticated ? 'Open workspace' : 'Sign in'}</span>
-              <ArrowRight size={14} className="ui-arrow-icon" aria-hidden="true" />
-            </Link>
-            <Link to="/docs/guide" className="btn btn-outline btn-sm border-base-300">
-              Docs &amp; slash commands
-            </Link>
-            <Link to="/docs" className="btn btn-outline btn-sm border-base-300">
-              Quick Start guide
-            </Link>
+            {PUBLIC_SITE_FEATURES.showAuthLinks ? (
+              <>
+                <Link to={authenticated ? '/notes' : '/login'} className="ui-arrow-nudge btn btn-primary btn-sm gap-1.5">
+                  <span>{authenticated ? 'Open workspace' : 'Sign in'}</span>
+                  <ArrowRight size={14} className="ui-arrow-icon" aria-hidden="true" />
+                </Link>
+                <Link to="/docs/guide" className="btn btn-outline btn-sm border-base-300">
+                  Docs &amp; slash commands
+                </Link>
+                <Link to="/docs" className="btn btn-outline btn-sm border-base-300">
+                  Quick Start guide
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link to="/docs" className="ui-arrow-nudge btn btn-primary btn-sm gap-1.5">
+                  <span>Quick Start guide</span>
+                  <ArrowRight size={14} className="ui-arrow-icon" aria-hidden="true" />
+                </Link>
+                <Link to="/docs/guide" className="btn btn-outline btn-sm border-base-300">
+                  Docs &amp; slash commands
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </section>

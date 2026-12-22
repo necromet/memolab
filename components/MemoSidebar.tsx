@@ -4,7 +4,7 @@ import {
   BookOpen,
   ChevronDown,
   FileUp,
-  Globe,
+  Folder,
   HardDrive,
   Home,
   LogOut,
@@ -17,7 +17,9 @@ import {
   Star,
   StarOff,
   Trash2,
+  X,
 } from 'lucide-react';
+import { PORTFOLIO_CATEGORIES } from '@memolab/config';
 import type { NoteSummary, PublicUser } from '../types';
 import type { NotesControls } from './notes/NotesPanel';
 import { NoteIcon } from '@memolab/ui/note-icons';
@@ -29,13 +31,51 @@ import { cn } from '../lib/utils';
 
 type NoteGroups = { published: NoteSummary[]; unpublished: NoteSummary[] };
 
-function groupNotesByPublication(notes: NoteSummary[], search: string): NoteGroups {
+function collectSidebarCategories(notes: NoteSummary[]): Array<{ key: string; label: string; count: number }> {
+  const counts = new Map<string, number>();
+  const walk = (list: NoteSummary[]) => {
+    for (const note of list) {
+      if (note.category) {
+        counts.set(note.category, (counts.get(note.category) || 0) + 1);
+      }
+      if (note.children?.length) walk(note.children);
+    }
+  };
+  walk(notes);
+  return Object.entries(PORTFOLIO_CATEGORIES)
+    .filter(([key]) => counts.has(key))
+    .map(([key, label]) => ({ key, label, count: counts.get(key) || 0 }));
+}
+
+function noteMatchesSidebarFilter(note: NoteSummary, search: string, categoryFilter: string): boolean {
+  if (categoryFilter !== 'all' && note.category !== categoryFilter) {
+    return false;
+  }
+  if (!search) return true;
+  const normalized = search.startsWith('#') ? search.slice(1).trim() : search;
+  if (!normalized) return true;
+  const categoryLabel =
+    note.category && Object.hasOwn(PORTFOLIO_CATEGORIES, note.category)
+      ? PORTFOLIO_CATEGORIES[note.category as keyof typeof PORTFOLIO_CATEGORIES]
+      : '';
+  const haystack = [
+    note.title || 'Untitled',
+    note.category || '',
+    categoryLabel,
+    ...(note.tags || []),
+  ]
+    .join(' ')
+    .toLowerCase();
+  return haystack.includes(normalized);
+}
+
+function groupNotesByPublication(notes: NoteSummary[], search: string, categoryFilter: string): NoteGroups {
   const groups: NoteGroups = { published: [], unpublished: [] };
   for (const note of notes) {
-    const children = groupNotesByPublication(note.children ?? [], search);
+    const children = groupNotesByPublication(note.children ?? [], search, categoryFilter);
     const status = note.isPublished ? 'published' : 'unpublished';
     const otherStatus = note.isPublished ? 'unpublished' : 'published';
-    if ((note.title || 'Untitled').toLowerCase().includes(search) || children[status].length > 0) {
+    if (noteMatchesSidebarFilter(note, search, categoryFilter) || children[status].length > 0) {
       groups[status].push({ ...note, children: children[status] });
     }
     groups[otherStatus].push(...children[otherStatus]);
@@ -215,12 +255,23 @@ export default function MemoSidebar({
 }: MemoSidebarProps) {
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const cleanSearch = searchQuery.trim().toLowerCase();
+
+  const availableCategories = useMemo(
+    () => (notesControls ? collectSidebarCategories(notesControls.notes) : []),
+    [notesControls],
+  );
+
+  const effectiveCategory =
+    categoryFilter !== 'all' && availableCategories.some((c) => c.key === categoryFilter)
+      ? categoryFilter
+      : 'all';
 
   const grouped = useMemo(() => {
     if (!notesControls) return { published: [], unpublished: [] };
-    return groupNotesByPublication(notesControls.notes, cleanSearch);
-  }, [notesControls, cleanSearch]);
+    return groupNotesByPublication(notesControls.notes, cleanSearch, effectiveCategory);
+  }, [notesControls, cleanSearch, effectiveCategory]);
 
   return (
     <aside
@@ -250,17 +301,45 @@ export default function MemoSidebar({
 
       {notesControls && (
         <div className="p-2.5 space-y-2 border-b border-base-300 shrink-0">
-          <label className="input input-sm w-full bg-base-100">
+          <label className="input input-sm w-full bg-base-100 gap-1.5">
             <Search size={13} aria-hidden="true" className="opacity-50 shrink-0" />
             <input
               type="search"
-              aria-label="Search pages"
-              placeholder="Search pages…"
+              aria-label="Search memos, categories, or tags"
+              placeholder="Search memos, tags, categories…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="grow text-xs"
+              className="grow text-xs min-w-0"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear sidebar search"
+                onClick={() => setSearchQuery('')}
+                className="btn btn-ghost btn-square btn-xs min-h-6 min-w-6 h-6 w-6 text-base-content/60 hover:text-base-content"
+              >
+                <X size={12} aria-hidden="true" />
+              </button>
+            )}
           </label>
+          {availableCategories.length > 0 && (
+            <div className="relative flex items-center">
+              <Folder size={12} aria-hidden="true" className="pointer-events-none absolute left-2.5 text-base-content/55 z-10" />
+              <select
+                aria-label="Filter memos by category"
+                value={effectiveCategory}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="select select-xs w-full pl-7 bg-base-100 border-base-300 text-xs"
+              >
+                <option value="all">All categories</option>
+                {availableCategories.map((cat) => (
+                  <option key={cat.key} value={cat.key}>
+                    {cat.label} ({cat.count})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="join w-full">
             <button
               type="button"
@@ -302,9 +381,23 @@ export default function MemoSidebar({
               <button type="button" className="btn btn-outline btn-xs" onClick={notesControls.onReload}>Try again</button>
             </div>
           ) : grouped.published.length === 0 && grouped.unpublished.length === 0 ? (
-            <p className="px-2 py-2 text-xs text-base-content/70">
-              {cleanSearch ? 'No matching pages' : 'No pages yet'}
-            </p>
+            <div className="px-2 py-2 space-y-1.5 text-xs text-base-content/70">
+              <p>
+                {cleanSearch || effectiveCategory !== 'all' ? 'No matching memos' : 'No pages yet'}
+              </p>
+              {(cleanSearch || effectiveCategory !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setCategoryFilter('all');
+                  }}
+                  className="btn btn-ghost btn-xs px-1.5 text-primary"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
           ) : (
             <>
               {grouped.published.length > 0 && (

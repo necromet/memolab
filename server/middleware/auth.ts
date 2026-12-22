@@ -7,6 +7,7 @@ export interface AuthenticatedSession {
   username?: string;
   displayName?: string;
   role?: 'admin' | 'member';
+  starVisitorId?: string;
   oauth?: {
     provider: 'github' | 'google';
     state: string;

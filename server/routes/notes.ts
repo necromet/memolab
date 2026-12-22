@@ -117,9 +117,24 @@ router.get('/summary', async (req: Request, res: Response) => {
     const rows = await getAll(`
       SELECT n.id, n.title, n.icon, n.icon_color, n.parent_id, n.sort_order,
         n.is_favorite, n.is_published, n.portfolio_kind, n.portfolio_metadata->'supporting' AS supporting,
+        n.portfolio_metadata->>'category' AS category,
+        n.portfolio_metadata->'tags' AS tags,
+        n.portfolio_metadata->'technologies' AS technologies,
+        n.portfolio_metadata->'languages' AS languages,
         (SELECT root_id FROM note_project_pages WHERE child_id = n.id ORDER BY stage LIMIT 1) AS project_root_id
       FROM notes n WHERE n.user_id = $1 ORDER BY n.sort_order ASC
     `, [userId]);
+    const collectTags = (row: any): string[] => {
+      const lists = [row.tags, row.technologies, row.languages];
+      const out: string[] = [];
+      for (const list of lists) {
+        if (!Array.isArray(list)) continue;
+        for (const item of list) {
+          if (typeof item === 'string' && item.trim()) out.push(item.trim());
+        }
+      }
+      return [...new Set(out)];
+    };
     res.json({ notes: buildTree(rows, row => ({
       id: row.id,
       title: row.title,
@@ -132,6 +147,8 @@ router.get('/summary', async (req: Request, res: Response) => {
       portfolioKind: row.portfolio_kind || 'article',
       projectRootId: row.project_root_id ?? null,
       supporting: Boolean(row.supporting),
+      category: typeof row.category === 'string' && row.category ? row.category : null,
+      tags: collectTags(row),
       children: [],
     })) });
   } catch (error: any) {

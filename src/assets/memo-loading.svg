@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pm-load-art" viewBox="0 0 140 100" fill="none" role="img" aria-labelledby="pm-load-title">
+  <title id="pm-load-title">Loading analytical memo</title>
+  <style>
+    .pm-load-art {
+      --pm-ink: #674bd8;
+      --pm-paper: var(--bg-primary, #ffffff);
+      --pm-edge: var(--bg-secondary, #f4f4fa);
+      color: var(--primary-color, var(--pm-ink));
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    @media (prefers-color-scheme: dark) {
+      .pm-load-art {
+        --pm-ink: #ac9aff;
+        --pm-paper: var(--bg-primary, #101016);
+        --pm-edge: var(--bg-secondary, #191922);
+      }
+    }
+    .pm-load-orbit { animation: pm-load-orbit 4.5s linear infinite; }
+    .pm-load-bar { animation: pm-load-pulse 1.5s ease-in-out infinite; }
+    @keyframes pm-load-orbit { to { stroke-dashoffset: -52; } }
+    @keyframes pm-load-pulse { 50% { transform: scaleY(.48); } }
+    @media (prefers-reduced-motion: reduce) {
+      .pm-load-art, .pm-load-art * { animation: none !important; }
+    }
+  </style>
+  <defs>
+    <path id="pm-load-star" fill="currentColor" d="M0-7Q.7-.7 6.5 0Q.7.7 0 7Q-.7.7-6.5 0Q-.7-.7 0-7Z"/>
+  </defs>
+
+  <ellipse cx="70" cy="86" rx="44" ry="7" fill="currentColor" opacity=".08"/>
+  <g stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse class="pm-load-orbit" cx="70" cy="54" rx="58" ry="22" transform="rotate(-14 70 54)" stroke-width="1.6" stroke-dasharray="4 9" opacity=".5"/>
+    <path d="M26 57 70 35l44 22-44 22Z" transform="translate(0 5)" fill="currentColor" fill-opacity=".2" stroke-width="2.6"/>
+    <path d="M26 57 70 35l44 22-44 22Z" fill="var(--pm-paper)"/>
+
+    <g transform="translate(52 60)">
+      <g class="pm-load-bar" style="animation-delay:0s">
+        <rect x="-5" y="-22" width="10" height="22" rx="3" fill="currentColor" fill-opacity=".85"/>
+      </g>
+    </g>
+    <g transform="translate(70 54)">
+      <g class="pm-load-bar" style="animation-delay:-0.35s">
+        <rect x="-5" y="-34" width="10" height="34" rx="3" fill="var(--pm-paper)"/>
+        <rect x="-5" y="-34" width="10" height="34" rx="3" fill="currentColor" fill-opacity=".28"/>
+      </g>
+    </g>
+    <g transform="translate(88 48)">
+      <g class="pm-load-bar" style="animation-delay:-0.7s">
+        <rect x="-5" y="-26" width="10" height="26" rx="3" fill="currentColor" fill-opacity=".85"/>
+      </g>
+    </g>
+  </g>
+  <use href="#pm-load-star" x="24" y="24"/>
+  <use href="#pm-load-star" x="116" y="26"/>
+</svg>

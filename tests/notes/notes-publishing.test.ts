@@ -6,7 +6,7 @@ import publicRoutes from '../../server/routes/public.js';
 import { pool } from '../../server/db/pg.js';
 import { saveNote } from '../../services/apiDatabaseAdapter.js';
 
-test('shared notes are accessible by direct link while drafts, unpublished notes, and directory listings stay unavailable', async () => {
+test('listed public notes appear in /api/public/notes while drafts, supporting memos, and unpublished notes stay excluded', async () => {
   const blocks = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Public article body' }] }] };
   const row: Record<string, any> = {
     id: 'publishing-note', user_id: 'user_1', title: 'Publishing note', icon: 'FileText', sort_order: 0,
@@ -65,7 +65,9 @@ test('shared notes are accessible by direct link while drafts, unpublished notes
     const base = `http://127.0.0.1:${address.port}`;
     globalThis.fetch = ((input, init) => originalFetch(typeof input === 'string' && input.startsWith('/api/') ? `${base}${input}` : input, init)) as typeof fetch;
     const article = (slug: string) => fetch(`${base}/api/public/notes/${slug}`);
-    assert.equal((await fetch(`${base}/api/public/notes`)).status, 404);
+    const initialList = await fetch(`${base}/api/public/notes`);
+    assert.equal(initialList.status, 200);
+    assert.deepEqual((await initialList.json()).notes, []);
     assert.equal((await fetch(`${base}/api/public/pages`)).status, 404);
     assert.equal((await fetch(`${base}/api/public/portfolio`)).status, 404);
     assert.equal((await fetch(`${base}/api/public/projects`)).status, 404);
@@ -77,7 +79,12 @@ test('shared notes are accessible by direct link while drafts, unpublished notes
     assert.equal(saved.slug, 'public-analysis');
     assert.equal(saved.summary, 'Public summary');
     assert.ok(saved.publishedAt);
-    assert.equal((await fetch(`${base}/api/public/notes`)).status, 404);
+    const listedRes = await fetch(`${base}/api/public/notes`);
+    assert.equal(listedRes.status, 200);
+    const listedNotes = (await listedRes.json()).notes;
+    assert.equal(listedNotes.length, 1);
+    assert.equal(listedNotes[0].id, row.id);
+    assert.equal(listedNotes[0].slug, 'public-analysis');
     assert.equal((await fetch(`${base}/api/public/users/alice/notes`)).status, 404);
     const sharedNote = (await (await article('public-analysis')).json()).note;
     assert.equal(sharedNote.id, row.id);
@@ -96,6 +103,8 @@ test('shared notes are accessible by direct link while drafts, unpublished notes
     const supporting = { supporting: true, languages: ['Python'], technologies: ['Flask'], githubLink: 'https://github.com/necromet/ai-receipt-agent' };
     await saveNote(row.id, { isPublished: true, portfolioMetadata: supporting });
     assert.equal((await fetch(`${base}/api/public/portfolio`)).status, 404);
+    const afterSupporting = await (await fetch(`${base}/api/public/notes`)).json();
+    assert.deepEqual(afterSupporting.notes, [], 'supporting memos must stay unlisted in /api/public/notes');
     const direct = await (await fetch(`${base}/api/public/portfolio/public-analysis`)).json();
     for (const [field, value] of Object.entries(supporting)) assert.deepEqual(direct.entry[field], value);
     const tabbed = { type: 'doc', content: [{ type: 'noteTabs', attrs: { blockId: 'report-tabs' }, content: [

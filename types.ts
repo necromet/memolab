@@ -149,6 +149,8 @@ export type NoteSummary = Pick<Note,
   'isFavorite' | 'isPublished' | 'portfolioKind' | 'projectRootId'
 > & {
   supporting: boolean;
+  category?: import('@memolab/config').PortfolioCategory | null;
+  tags?: string[];
   children: NoteSummary[];
 };
 

@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Menu, Moon, Sun, Terminal, X } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import type { useThemeSettings } from '../../hooks/useThemeSettings';
 import { MEMOLAB_BRAND_NAME } from '../../lib/brand';
+import { PUBLIC_SITE_FEATURES } from '../../lib/publicFeatures';
 import { MemoLogo } from '../shared/MemoLogo';
 import { cn } from '../../lib/utils';
 
@@ -22,11 +23,16 @@ interface NavItem {
 
 const PUBLIC_NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Home', match: (p) => p === '/' },
+  ...(PUBLIC_SITE_FEATURES.showPublicMemos
+    ? [{ to: '/p', label: 'Public Memos', match: (p: string) => p === '/p' || p.startsWith('/p/') }]
+    : []),
   { to: '/features', label: 'Features', match: (p) => p.startsWith('/features') },
   { to: '/docs/guide', label: 'Docs', match: (p) => p.startsWith('/docs/guide') },
   { to: '/docs', label: 'Quick Start', match: (p) => p === '/docs' || p === '/docs/' },
   { to: '/about', label: 'About', match: (p) => p.startsWith('/about') },
 ];
+
+const THEME_PILL_SPRING = { type: 'spring' as const, visualDuration: 0.26, bounce: 0.15 };
 
 const THEME_OPTIONS = [
   { id: 'memolab-light', label: 'Light', icon: Sun },
@@ -41,41 +47,53 @@ export function PublicThemeSwitcher({
   themeSettings?: ReturnType<typeof useThemeSettings>;
   compact?: boolean;
 }) {
+  const groupId = useId();
+  const reduceMotion = useReducedMotion();
   if (!themeSettings) return null;
 
   return (
-    <div
-      role="group"
-      aria-label="Theme appearance"
-      className="inline-flex items-center gap-0.5 rounded-field border border-base-300 bg-base-200/75 p-0.5 shrink-0"
-    >
-      {THEME_OPTIONS.map((opt) => {
-        const Icon = opt.icon;
-        const active = themeSettings.daisyTheme === opt.id;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            onClick={() => themeSettings.setDaisyTheme(opt.id)}
-            aria-pressed={active}
-            aria-label={`${opt.label} theme`}
-            title={`${opt.label} theme`}
-            className={cn(
-              'btn border-0 rounded-[calc(var(--radius-field)-3px)] transition-[background-color,color,transform] duration-150',
-              compact
-                ? 'btn-square h-7 w-7 min-h-7 min-w-7 p-0'
-                : 'btn-sm h-8 min-h-8 px-2.5 gap-1.5',
-              active
-                ? 'bg-base-100 text-primary shadow-xs font-semibold'
-                : 'btn-ghost text-base-content/70 hover:text-base-content',
-            )}
-          >
-            <Icon size={13} aria-hidden="true" />
-            {!compact && <span className="text-xs">{opt.label}</span>}
-          </button>
-        );
-      })}
-    </div>
+    <LayoutGroup id={`public-theme-${groupId}`}>
+      <div
+        role="group"
+        aria-label="Theme appearance"
+        className="inline-flex items-center gap-0.5 rounded-field border border-base-300 bg-base-200/75 p-0.5 shrink-0"
+      >
+        {THEME_OPTIONS.map((opt) => {
+          const Icon = opt.icon;
+          const active = themeSettings.daisyTheme === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => themeSettings.setDaisyTheme(opt.id)}
+              aria-pressed={active}
+              aria-label={`${opt.label} theme`}
+              title={`${opt.label} theme`}
+              className={cn(
+                'relative btn border-0 rounded-[calc(var(--radius-field)-3px)] transition-[color] duration-150',
+                compact
+                  ? 'btn-square h-7 w-7 min-h-7 min-w-7 p-0'
+                  : 'btn-sm h-9 min-h-9 px-2.5 gap-1.5',
+                active
+                  ? 'text-primary font-semibold bg-transparent hover:bg-transparent'
+                  : 'btn-ghost text-base-content/70 hover:text-base-content',
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId={`theme-pill-${groupId}`}
+                  transition={reduceMotion ? { duration: 0.12 } : THEME_PILL_SPRING}
+                  className="absolute inset-0 rounded-[calc(var(--radius-field)-3px)] bg-base-100 shadow-xs"
+                  aria-hidden="true"
+                />
+              )}
+              <Icon size={13} className="relative z-10" aria-hidden="true" />
+              {!compact && <span className="relative z-10 text-xs">{opt.label}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </LayoutGroup>
   );
 }
 
@@ -169,33 +187,35 @@ export function PublicShell({
             </nav>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
-            <div className="hidden sm:flex sm:mr-2">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <div className={cn('hidden sm:flex', PUBLIC_SITE_FEATURES.showAuthLinks && 'sm:mr-2')}>
               <PublicThemeSwitcher themeSettings={themeSettings} compact />
             </div>
 
-            {authenticated ? (
-              <Link to="/notes" className="btn btn-primary btn-sm h-10 gap-1.5 sm:px-4">
-                Open workspace
-                <ArrowRight size={15} className="hidden sm:block" aria-hidden="true" />
-              </Link>
-            ) : (
-              <>
-                <Link
-                  to={`/login${authQuery}`}
-                  aria-current={location.pathname === '/login' ? 'page' : undefined}
-                  className="btn btn-outline border-base-300 h-10 px-2 sm:px-4 text-[13px] sm:text-sm"
-                >
-                  Login
+            {PUBLIC_SITE_FEATURES.showAuthLinks && (
+              authenticated ? (
+                <Link to="/notes" className="btn btn-primary btn-sm h-10 gap-1.5 sm:px-4">
+                  Open workspace
+                  <ArrowRight size={15} className="hidden sm:block" aria-hidden="true" />
                 </Link>
-                <Link
-                  to={`/register${authQuery}`}
-                  aria-current={location.pathname === '/register' ? 'page' : undefined}
-                  className="btn btn-primary h-10 px-3 sm:px-5 text-[13px] sm:text-sm"
-                >
-                  Register
-                </Link>
-              </>
+              ) : (
+                <>
+                  <Link
+                    to={`/login${authQuery}`}
+                    aria-current={location.pathname === '/login' ? 'page' : undefined}
+                    className="btn btn-outline border-base-300 h-10 px-2 sm:px-4 text-[13px] sm:text-sm"
+                  >
+                    Login
+                  </Link>
+                  <Link
+                    to={`/register${authQuery}`}
+                    aria-current={location.pathname === '/register' ? 'page' : undefined}
+                    className="btn btn-primary h-10 px-3 sm:px-5 text-[13px] sm:text-sm"
+                  >
+                    Register
+                  </Link>
+                </>
+              )
             )}
 
             <button
@@ -217,8 +237,12 @@ export function PublicShell({
               id="public-mobile-nav"
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-              transition={{ duration: reduceMotion ? 0.12 : 0.18, ease: [0.23, 1, 0.32, 1] }}
+              exit={
+                reduceMotion
+                  ? { opacity: 0, transition: { duration: 0.11 } }
+                  : { opacity: 0, y: -4, transition: { duration: 0.14, ease: [0.23, 1, 0.32, 1] } }
+              }
+              transition={{ duration: reduceMotion ? 0.12 : 0.2, ease: [0.23, 1, 0.32, 1] }}
               className="lg:hidden border-t border-base-300 bg-base-100/98 backdrop-blur-md px-4 py-3 space-y-3 shadow-sm"
             >
               <nav aria-label="Mobile navigation">
@@ -281,16 +305,21 @@ export function PublicShell({
             <nav aria-label="Product pages">
               <h2 className="footer-title text-base-content/70 opacity-100">Product</h2>
               <Link to="/" className="link link-hover text-sm py-1 inline-flex items-center">Home</Link>
+              {PUBLIC_SITE_FEATURES.showPublicMemos && (
+                <Link to="/p" className="link link-hover text-sm py-1 inline-flex items-center">Public Memos</Link>
+              )}
               <Link to="/features" className="link link-hover text-sm py-1 inline-flex items-center">Features</Link>
               <Link to="/docs/guide" className="link link-hover text-sm py-1 inline-flex items-center">Documentation</Link>
               <Link to="/docs/guide#slash-commands" className="link link-hover text-sm py-1 inline-flex items-center">Slash Commands</Link>
-              {authenticated ? (
-                <Link to="/notes" className="link link-hover text-sm py-1">Open workspace</Link>
-              ) : (
-                <>
-                  <Link to={`/login${authQuery}`} className="link link-hover text-sm py-1">Login</Link>
-                  <Link to={`/register${authQuery}`} className="link link-hover text-sm py-1">Register</Link>
-                </>
+              {PUBLIC_SITE_FEATURES.showAuthLinks && (
+                authenticated ? (
+                  <Link to="/notes" className="link link-hover text-sm py-1">Open workspace</Link>
+                ) : (
+                  <>
+                    <Link to={`/login${authQuery}`} className="link link-hover text-sm py-1">Login</Link>
+                    <Link to={`/register${authQuery}`} className="link link-hover text-sm py-1">Register</Link>
+                  </>
+                )
               )}
             </nav>
 

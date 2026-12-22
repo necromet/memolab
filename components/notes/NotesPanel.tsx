@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { StickyNote, Plus, Share2, Star, Upload, Download } from 'lucide-react';
 import { NoteKernelRegistry } from '../../lib/notes/wasm/noteKernelRegistry';
 import { NoteIconPicker } from './NoteIconPicker';
+import { MemoTaxonomyBar } from './MemoTaxonomyBar';
+import type { PortfolioCategory } from '@memolab/config';
 import type { PortfolioDraft } from '../../lib/notes/portfolioDraft';
 import { useNotes } from './useNotes';
 import * as db from '../../services/apiDatabaseAdapter';
@@ -259,6 +261,25 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({ kernelRegistry, theme, h
     setSelectedNote(prev => prev?.id === saved.id ? saved : prev);
   }, [selectedNote, updateNote]);
 
+  const handleTaxonomyChange = useCallback(async (next: { category?: PortfolioCategory; tags: string[] }) => {
+    if (!selectedNote) return;
+    const prevMetadata = selectedNote.portfolioMetadata || {};
+    const updatedMetadata = { ...prevMetadata };
+    if (next.category) updatedMetadata.category = next.category;
+    else delete updatedMetadata.category;
+    if (next.tags.length > 0) updatedMetadata.tags = next.tags;
+    else delete updatedMetadata.tags;
+
+    setSelectedNote(prev => prev?.id === selectedNote.id ? { ...prev, portfolioMetadata: updatedMetadata } : prev);
+    try {
+      const saved = await updateNote(selectedNote.id, { portfolioMetadata: updatedMetadata });
+      setSelectedNote(prev => prev?.id === saved.id ? saved : prev);
+    } catch {
+      setSelectedNote(prev => prev?.id === selectedNote.id ? { ...prev, portfolioMetadata: prevMetadata } : prev);
+      onNotification?.('Failed to update category or tags', 'error');
+    }
+  }, [selectedNote, updateNote, onNotification]);
+
   const handleTitleChange = useCallback(async () => {
     const draft = titleDraft.current;
     if (!draft || draft.noteId !== noteId) return;
@@ -473,6 +494,12 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({ kernelRegistry, theme, h
           className={`${pageTitleClassName} bg-transparent border-none outline-none`}
           placeholder="Untitled"
         />}
+        <MemoTaxonomyBar
+          category={selectedNote.portfolioMetadata?.category}
+          tags={selectedNote.portfolioMetadata?.tags}
+          disabled={previewTitle !== undefined}
+          onChange={handleTaxonomyChange}
+        />
       </div>
     </>
   );

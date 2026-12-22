@@ -41,3 +41,26 @@
   .headline { font-size: clamp(2rem, 9.8vw, 3.7rem); }
   .artwork { max-width: 26rem; }
 }
+
+.directoryHeroArt {
+  max-width: 32rem;
+}
+
+.emptyArtwork {
+  --primary-color: var(--color-primary);
+  --primary-foreground: var(--color-primary-content);
+  --bg-primary: var(--color-base-100);
+  --bg-secondary: var(--color-base-200);
+  width: 100%;
+  max-width: 16.5rem;
+  margin-inline: auto;
+}
+
+.loadingArtwork {
+  --primary-color: var(--color-primary);
+  --primary-foreground: var(--color-primary-content);
+  --bg-primary: var(--color-base-100);
+  --bg-secondary: var(--color-base-200);
+  width: 4.25rem;
+  flex-shrink: 0;
+}

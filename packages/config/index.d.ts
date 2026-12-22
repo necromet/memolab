@@ -34,7 +34,17 @@ export function portfolioLinkedEntryPath(parentPath: string, childId: string): s
 export function portfolioEntryPath(entry: PublicPortfolioEntry): string | null;
 export function portfolioSourceFile(slug?: string): Readonly<{ filename: string; url: string }> | null;
 
-export type PortfolioCategory = 'analytics' | 'data-engineering' | 'machine-learning' | 'software';
+export type PortfolioCategory =
+  | 'analytics'
+  | 'data-engineering'
+  | 'machine-learning'
+  | 'software'
+  | 'research'
+  | 'finance'
+  | 'product'
+  | 'guides'
+  | 'design'
+  | 'general';
 export type PortfolioResourceType = 'notebook' | 'dashboard' | 'dataset' | 'documentation' | 'reproducibility';
 export type PortfolioReadingFont = 'portfolio-default' | 'sans' | 'serif' | 'inter' | 'lora';
 
@@ -83,6 +93,10 @@ export interface PublicPortfolioEntry extends PortfolioMetadata {
   logo?: string;
   publishedAt?: string;
   updatedAt?: string;
+  starCount?: number;
+  starsWeek?: number;
+  starsMonth?: number;
+  starred?: boolean;
   blocks?: unknown;
 }
 

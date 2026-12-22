@@ -62,6 +62,7 @@ import {
   type SlashMenuItem,
 } from '../../lib/notes/slashCommandsCatalog';
 import { cn } from '../../lib/utils';
+import { PUBLIC_SITE_FEATURES } from '../../lib/publicFeatures';
 import { CodeSnippetBlock } from './CodeSnippetBlock';
 import { PublicShell } from './PublicShell';
 
@@ -249,8 +250,18 @@ export default function FeatureDocsPage({ themeSettings }: FeatureDocsPageProps)
     return order.map((group) => ({ group, items: map.get(group)! }));
   }, [filteredCommands]);
 
-  const editorHref = authenticated ? '/notes' : demoEditorEnabled ? '/demo' : '/login';
-  const editorLabel = authenticated ? 'Open workspace' : demoEditorEnabled ? 'Try the editor' : 'Sign in';
+  const editorHref = PUBLIC_SITE_FEATURES.showAuthLinks && authenticated
+    ? '/notes'
+    : demoEditorEnabled
+      ? '/demo'
+      : PUBLIC_SITE_FEATURES.showAuthLinks
+        ? '/login'
+        : null;
+  const editorLabel = PUBLIC_SITE_FEATURES.showAuthLinks && authenticated
+    ? 'Open workspace'
+    : demoEditorEnabled
+      ? 'Try the editor'
+      : 'Sign in';
 
   return (
     <PublicShell themeSettings={themeSettings}>
@@ -272,10 +283,12 @@ export default function FeatureDocsPage({ themeSettings }: FeatureDocsPageProps)
                 <Slash size={14} aria-hidden="true" />
                 <span>Slash commands ({SLASH_COMMANDS.length})</span>
               </a>
-              <Link to={editorHref} className="ui-arrow-nudge btn btn-outline border-base-300 btn-sm h-10 px-4 gap-1.5">
-                <span>{editorLabel}</span>
-                <ArrowRight size={14} className="ui-arrow-icon" aria-hidden="true" />
-              </Link>
+              {editorHref && (
+                <Link to={editorHref} className="ui-arrow-nudge btn btn-outline border-base-300 btn-sm h-10 px-4 gap-1.5">
+                  <span>{editorLabel}</span>
+                  <ArrowRight size={14} className="ui-arrow-icon" aria-hidden="true" />
+                </Link>
+              )}
               <Link to="/docs" className="btn btn-ghost btn-sm h-10 px-3 text-base-content/80">
                 Self-hosting Quick Start
               </Link>

@@ -169,4 +169,14 @@ CREATE TABLE IF NOT EXISTS note_image_assets (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_note_image_assets_note ON note_image_assets(note_id);
+
+CREATE TABLE IF NOT EXISTS note_stars (
+  note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+  voter_key TEXT NOT NULL,
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (note_id, voter_key)
+);
+CREATE INDEX IF NOT EXISTS idx_note_stars_note_created ON note_stars(note_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_note_stars_created ON note_stars(created_at DESC);
 `;
