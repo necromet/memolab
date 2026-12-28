@@ -247,7 +247,7 @@ export default function DocsPage({ themeSettings }: DocsPageProps) {
               <span className="font-mono text-xs font-semibold text-primary">Option 2 · Development</span>
               <h2 className="text-2xl font-bold tracking-tight">Local Node.js &amp; PostgreSQL</h2>
               <p className="text-sm text-base-content/75 leading-relaxed">
-                Requires Node.js &gt;= 20 and PostgreSQL 14+. Point <code className="font-mono text-xs">PG_*</code> variables in <code className="font-mono text-xs">.env</code> to an existing database (for example <code className="font-mono text-xs">createdb memolab</code>).
+                Requires Node.js &gt;= 26 and PostgreSQL 14+. Point <code className="font-mono text-xs">PG_*</code> variables in <code className="font-mono text-xs">.env</code> to an existing database (for example <code className="font-mono text-xs">createdb memolab</code>).
               </p>
               <p className="text-xs text-base-content/75 leading-relaxed">
                 If <code className="font-mono">MEMOLAB_ADMIN_USERNAME</code> and <code className="font-mono">MEMOLAB_ADMIN_PASSWORD</code> are left unset, opening <code className="font-mono">/login</code> presents the one-time Create Admin Account flow.

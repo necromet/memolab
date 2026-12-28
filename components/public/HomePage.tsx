@@ -142,7 +142,7 @@ export default function HomePage({ themeSettings }: HomePageProps) {
                 Host your own workspace
               </h2>
               <p className="text-sm sm:text-base text-base-content/75 leading-relaxed">
-                Run PostgreSQL, Express, and local or S3/R2 storage with Docker Compose or Node 20+.
+                Run PostgreSQL, Express, and local or S3/R2 storage with Docker Compose or Node 26+.
               </p>
 
               <div role="tablist" aria-label="Deployment method" className="tabs tabs-box inline-flex w-fit">
@@ -202,7 +202,7 @@ export default function HomePage({ themeSettings }: HomePageProps) {
                     />
                   ) : (
                     <CodeSnippetBlock
-                      title="Local Dev · Node >= 20 + PostgreSQL"
+                      title="Local Dev · Node >= 26 + PostgreSQL"
                       lines={[
                         { prefix: '$', code: 'npm install && cp .env.example .env' },
                         { prefix: '$', code: 'npm run db:migrate' },
@@ -237,7 +237,7 @@ export default function HomePage({ themeSettings }: HomePageProps) {
                       />
                     ) : (
                       <CodeSnippetBlock
-                        title="Local Dev · Node >= 20 + PostgreSQL"
+                        title="Local Dev · Node >= 26 + PostgreSQL"
                         lines={[
                           { prefix: '$', code: 'npm install && cp .env.example .env' },
                           { prefix: '$', code: 'npm run db:migrate' },

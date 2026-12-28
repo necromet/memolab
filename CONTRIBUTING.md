@@ -4,7 +4,7 @@ Thank you for your interest in contributing to Memolab!
 
 ## Development Setup
 
-1. Ensure you have **Node.js >= 20** and **PostgreSQL 14+** installed.
+1. Ensure you have **Node.js >= 26** and **PostgreSQL 14+** installed.
 2. Install dependencies at the repository root:
    ```bash
    npm install

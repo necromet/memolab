@@ -47,7 +47,7 @@ After starting Memolab, open the home page and switch regions in the telemetry p
 
 ### Local development
 
-Use Node.js 22 or newer and a running PostgreSQL 14+ server.
+Use Node.js 26 or newer and a running PostgreSQL 14+ server.
 
 1. Install dependencies and create your local configuration.
 

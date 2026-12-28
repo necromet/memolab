@@ -44,7 +44,7 @@ const TECH_STACK = [
   { area: 'Document Editor', value: 'TipTap v3, CodeMirror 6, lowlight, KaTeX, Mermaid' },
   { area: 'Browser Compute', value: 'DuckDB-WASM (1.32), Pyodide (0.29), Apache Arrow' },
   { area: 'Data Visualization', value: 'Recharts 3 (13 chart & KPI types), SheetJS (xlsx)' },
-  { area: 'Backend & DB', value: 'Node.js >= 20, Express 5, PostgreSQL 14+, express-session' },
+  { area: 'Backend & DB', value: 'Node.js >= 26, Express 5, PostgreSQL 14+, express-session' },
   { area: 'Storage & Packaging', value: 'AWS S3 SDK, JSZip (/memolab-pack skill bundle), pdf-parse, mammoth' },
 ] as const;
 
@@ -174,7 +174,7 @@ export default function AboutPage({ themeSettings }: AboutPageProps) {
                 <h2 className="text-2xl font-bold tracking-tight">Contributing</h2>
               </div>
               <p className="text-sm text-base-content/75 leading-relaxed">
-                Contributions require Node.js &gt;= 20 and PostgreSQL 14+. Before submitting a pull request, verify typechecking, the production + WASM sandbox build, and the test suites:
+                Contributions require Node.js &gt;= 26 and PostgreSQL 14+. Before submitting a pull request, verify typechecking, the production + WASM sandbox build, and the test suites:
               </p>
               <div className="rounded-box border border-base-300 bg-base-100 p-4 font-mono text-xs space-y-1.5 text-base-content">
                 <div><span className="text-base-content/55 mr-2">$</span>npm run typecheck</div>

@@ -9,7 +9,7 @@
     "packages/*"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=26"
   },
   "scripts": {
     "dev": "concurrently --kill-others-on-fail -n api,web,worker -c magenta,cyan,yellow \"npm run dev:server\" \"node scripts/wait-for-api.mjs && npm run dev:client\" \"npm run dev:worker\"",
@@ -25,8 +25,8 @@
     "typecheck": "tsc --noEmit",
     "test": "npm run test:ui && npm run test:wasm && npm run test:notes && npm run test:artifacts && npm run test:auth",
     "test:ui": "node --test packages/ui/test/*.test.js",
-    "test:wasm": "tsx --test --experimental-test-isolation=none tests/notes-wasm/*.test.ts",
-    "test:notes": "tsx --test --experimental-test-isolation=none tests/notes/*.test.ts",
+    "test:wasm": "tsx --test --test-isolation=none tests/notes-wasm/*.test.ts",
+    "test:notes": "tsx --test --test-isolation=none tests/notes/*.test.ts",
     "test:artifacts": "node --import tsx --test tests/note-artifacts/parser.test.ts",
     "test:data-projects": "node --import tsx --test tests/data-projects/*.test.ts",
     "test:auth": "node --import tsx --test tests/auth/*.test.ts"
@@ -132,7 +132,7 @@
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
     "@types/multer": "^1.4.13",
-    "@types/node": "^22.14.0",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.20.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
