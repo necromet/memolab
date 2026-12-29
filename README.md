@@ -14,9 +14,6 @@
 [![Memolab launch promotional video — Tabletop App Flythrough poster showing the sunlit workbench, DuckDB-WASM SQL, Pyodide Python, live 3D BI charts, and /p/q4-telemetry public reader](./docs/images/memolab-launch-flythrough-poster.jpg)](./docs/videos/memolab-launch-flythrough.mp4)
 
 - [Watch / download the Memolab launch promo — Tabletop App Flythrough (1080p MP4, 48s)](./docs/videos/memolab-launch-flythrough.mp4) · [English subtitles (SRT)](./docs/videos/memolab-launch-flythrough.srt)
-- [Download the Memolab walkthrough (MP4)](./docs/videos/memolab-promotional-video.mp4)
-
-https://github.com/user-attachments/assets/ef42254e-911d-4154-81a1-86bdac65a573
 
 ![Memolab Workbench preview with a SQL query, two KPI cards, a monthly bar chart, and Europe selected in the region filter](./docs/images/workbench-preview.webp)
 
