@@ -1,0 +1,31 @@
+1
+00:00:01,000 --> 00:00:05,464
+One command packs your codebase into a structured Memolab draft.
+
+2
+00:00:05,750 --> 00:00:09,852
+Write with callouts, tabs, and rich math in one clean notebook.
+
+3
+00:00:11,000 --> 00:00:15,824
+Query Parquet and CSV files right in your browser with DuckDB-WASM.
+
+4
+00:00:16,500 --> 00:00:20,669
+Hand SQL results straight to Pyodide Python, with zero server lag.
+
+5
+00:00:22,000 --> 00:00:26,649
+Flip one page filter — and every chart and KPI updates live.
+
+6
+00:00:29,000 --> 00:00:32,555
+Publish a live snapshot to your own server in one click.
+
+7
+00:00:34,500 --> 00:00:38,783
+Readers never get static screenshots — they run the cells themselves.
+
+8
+00:00:40,500 --> 00:00:44,992
+Memolab. Self-hosted, open-source analytical memos.
